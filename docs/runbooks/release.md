@@ -109,14 +109,36 @@ unless the distribution model changes.
 
 ## 3. Tag and publish
 
+Release Drafter keeps an open draft for the next patch release. GitHub allows
+only one release per tag, so publish that draft rather than creating a second
+release for the same tag.
+
 ```bash
 git add -A
 git commit -m "chore(release): vX.Y.Z"
 git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin main --follow-tags
 pnpm release:check --release --tag
-gh release create vX.Y.Z --title "vX.Y.Z" --generate-notes
+
+# Publish the existing draft with the curated release notes.
+gh release edit vX.Y.Z --draft=false --title "vX.Y.Z - <subject>" \
+  --notes-file <release-notes.md>
 ```
+
+If the draft is stale or has a broken name, delete it first and create the
+release directly:
+
+```bash
+gh release delete vX.Y.Z --yes
+gh release create vX.Y.Z --title "vX.Y.Z - <subject>" \
+  --notes-file <release-notes.md>
+```
+
+Do not use `--generate-notes` when a draft already exists: it does not update
+the draft body, and `gh release create` fails because the tag already has a
+release. Release Drafter expands only its documented tokens; a literal
+`$CHANGES_SUBJECT` in a draft name means `.github/release-drafter.yml` is
+broken.
 
 `--release` requires the changelog entry and a clean tree; `--tag` requires
 `vX.Y.Z` to point at HEAD. Publishing the GitHub release triggers the release

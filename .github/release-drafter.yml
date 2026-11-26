@@ -1,4 +1,6 @@
-name-template: "v$NEXT_PATCH_VERSION — $CHANGES_SUBJECT"
+# Only release-drafter's documented tokens expand here. Do not add
+# $CHANGES_SUBJECT: it is not supported and is published literally.
+name-template: "v$NEXT_PATCH_VERSION"
 tag-template: "v$NEXT_PATCH_VERSION"
 change-template: "- $TITLE #$NUMBER (@$AUTHOR)"
 categories:
