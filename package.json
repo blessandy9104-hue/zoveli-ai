@@ -1,8 +1,8 @@
 {
   "name": "zoveli",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
-  "description": "Zoveli AI - local-first personal assistant with verified math, 22 workspace packages.",
+  "description": "Zoveli AI - local-first personal assistant with verified math, 23 workspace packages.",
   "author": "Andy <blessandy9104@gmail.com> (https://github.com/blessandy9104-hue)",
   "scripts": {
     "build": "pnpm --filter \"./packages/*\" --filter \"./apps/*\" exec tsc -p tsconfig.json",

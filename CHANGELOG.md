@@ -9,6 +9,8 @@ the new section **before** running `pnpm release:check --release`.
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-03
+
 ### Added
 
 - **Download progress:** `zoveli update` and both runtime installers now show a

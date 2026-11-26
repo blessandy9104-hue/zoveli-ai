@@ -23,7 +23,7 @@ describe('plugin contract: every built package loads and sets up', () => {
 
   it('discovers a healthy package set', () => {
     // Guard against the test silently covering nothing.
-    // 22 workspace packages ship; every one must build a loadable entry.
+    // 23 workspace packages ship; every one must build a loadable entry.
     expect(entries.length).toBeGreaterThanOrEqual(20);
   });
 
