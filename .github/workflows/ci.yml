@@ -558,7 +558,7 @@ jobs:
           fetch-depth: 0
 
       - name: Generate SBOM (SPDX + CycloneDX)
-        uses: anchore/sbom-action@v0.24.3
+        uses: anchore/sbom-action@v0.24.4
         with:
           path: ./
           format: spdx-json
