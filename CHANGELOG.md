@@ -9,6 +9,14 @@ the new section **before** running `pnpm release:check --release`.
 
 ## [Unreleased]
 
+### Security
+
+- Pin the transitive `cross-spawn` dependency to 7.1.0, fixing
+  CVE-2026-137199 / GHSA-ghv9-86vm-4v8m (command injection on Windows when
+  spawning batch files).
+- Pin the dev-only transitive `ws` dependency to 8.23.1, fixing
+  GHSA-37g9-w4hg-h9qr (memory-exhaustion DoS via unbounded pong responses).
+
 ### Changed
 
 - Installer download progress tests now exercise the interactive-terminal path
