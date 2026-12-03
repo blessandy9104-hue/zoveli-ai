@@ -77,6 +77,20 @@ jobs:
       - name: Performance budgets
         run: node scripts/perf-check.mjs
 
+  installer-download:
+    name: Installer Download (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify installer download progress behavior
+        run: bash scripts/installer-download-test.sh
+
   unit-tests:
     name: Unit Tests
     # Windows leg exists because dev happens on Windows and platform bugs

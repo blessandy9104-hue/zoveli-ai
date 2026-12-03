@@ -9,6 +9,12 @@ the new section **before** running `pnpm release:check --release`.
 
 ## [Unreleased]
 
+### Changed
+
+- Installer download progress tests now exercise the interactive-terminal path
+  on macOS through BSD `script`, so the piped, `CI=1`, and real-terminal cases
+  run on both Linux and macOS CI.
+
 ## [0.1.6] - 2026-12-03
 
 ### Added
