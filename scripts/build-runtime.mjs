@@ -58,7 +58,11 @@ function writeLaunchers(target, hasMathcore) {
     hasMathcore
       ? 'set "MATHCORE_MCP_COMMAND=%~dp0mathcore\\mathcore-mcp.exe"'
       : 'rem mathcore runtime not bundled',
-    'if not defined ZOVELI_VAULT_PATH set "ZOVELI_VAULT_PATH=%USERPROFILE%\\.zoveli\\knowledge-vault"',
+    'rem The launcher owns the default vault path, so create the state root before first use.',
+    'if defined ZOVELI_VAULT_PATH goto :zoveli_vault_ready',
+    'set "ZOVELI_VAULT_PATH=%USERPROFILE%\\.zoveli\\knowledge-vault"',
+    'if not exist "%USERPROFILE%\\.zoveli" mkdir "%USERPROFILE%\\.zoveli" >nul 2>&1',
+    ':zoveli_vault_ready',
     'if not defined MATHCORE_TRUSTED_KB set "MATHCORE_TRUSTED_KB=%~dp0trusted_kb"',
     '"%~dp0node.exe" "%~dp0app.cjs" %*',
     'exit /b %ERRORLEVEL%',
@@ -85,6 +89,9 @@ function writeLaunchers(target, hasMathcore) {
     'if [ -z "${ZOVELI_VAULT_PATH:-}" ]; then',
     '  ZOVELI_VAULT_PATH="$HOME/.zoveli/knowledge-vault"',
     '  export ZOVELI_VAULT_PATH',
+    '  # The config audit warns when the vault parent is missing, so create the',
+    '  # default state root before the first run.',
+    '  mkdir -p "$HOME/.zoveli" 2>/dev/null || true',
     'fi',
     'if [ -z "${MATHCORE_TRUSTED_KB:-}" ]; then',
     '  MATHCORE_TRUSTED_KB="$DIR/trusted_kb"',

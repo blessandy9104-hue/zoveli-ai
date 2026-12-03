@@ -131,9 +131,14 @@ const ids = new Set(report.checks.map((check) => check.id));
 for (const id of ["runtime", "install", "config", "vault", "mathcore-command", "mathcore-probe"]) {
   if (!ids.has(id)) throw new Error(`doctor is missing the ${id} check`);
 }
+const config = report.checks.find((check) => check.id === "config");
+if ((config.details ?? []).some((detail) => detail.includes("ZOVELI_VAULT_PATH"))) {
+  throw new Error(`first-run config check warned about the default vault path: ${JSON.stringify(config)}`);
+}
 const probe = report.checks.find((check) => check.id === "mathcore-probe");
 if (probe.level !== "ok") throw new Error(`mathcore probe was ${probe.level}`);
 ' "$SANDBOX/doctor.json" || fail "doctor JSON assertions failed"
+[ -d "$HOME_DIR/.zoveli" ] || fail "launcher did not create the default state directory"
 pass "doctor"
 
 sh "$INSTALLER" --yes --archive "$ARCHIVE" --dir "$ZOVELI_HOME" > "$SANDBOX/reinstall.txt" 2>&1 \

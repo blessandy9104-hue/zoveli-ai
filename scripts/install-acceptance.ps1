@@ -165,6 +165,10 @@ function Assert-Doctor([string]$Launcher) {
   foreach ($id in @('runtime', 'install', 'config', 'vault', 'mathcore-command', 'mathcore-probe')) {
     if ($ids -notcontains $id) { Fail "doctor is missing the $id check" }
   }
+  $config = $report.checks | Where-Object { $_.id -eq 'config' } | Select-Object -First 1
+  if (($config.details -join "`n") -match 'ZOVELI_VAULT_PATH') {
+    Fail 'first-run doctor warned about the default vault path'
+  }
   $probe = $report.checks | Where-Object { $_.id -eq 'mathcore-probe' } | Select-Object -First 1
   if ([string]$probe.level -ne 'ok') { Fail "mathcore probe was $($probe.level)" }
 }

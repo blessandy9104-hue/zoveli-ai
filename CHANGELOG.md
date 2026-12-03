@@ -23,6 +23,13 @@ the new section **before** running `pnpm release:check --release`.
   on macOS through BSD `script`, so the piped, `CI=1`, and real-terminal cases
   run on both Linux and macOS CI.
 
+### Fixed
+
+- The generated launchers now create the default `~/.zoveli` state directory
+  before starting the CLI. A first `zoveli doctor` on a fresh install no longer
+  reports `degraded` for the launcher-default `ZOVELI_VAULT_PATH` parent; a
+  custom vault path is still validated as before.
+
 ## [0.1.6] - 2026-12-03
 
 ### Added
