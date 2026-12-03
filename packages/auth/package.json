@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@deepseek-ai/dsh-core": "workspace:*",
-    "nodemailer": "^10.6.1"
+    "nodemailer": "^10.6.2"
   },
   "devDependencies": {
     "tsdown": "^0.23.7",
