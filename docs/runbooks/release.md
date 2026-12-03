@@ -243,14 +243,44 @@ Each step is:
       uninstall keeps `~/.zoveli`.
 - [ ] **macOS x64**: install, rerun, upgrade, doctor, uninstall keeps
       `~/.zoveli`.
-- [ ] **Linux x64** (`sh install.sh`): install, rerun, upgrade, doctor,
-      uninstall keeps `~/.zoveli`.
+- [x] **Linux x64** (`sh install.sh`): install, rerun, upgrade, doctor,
+      uninstall keeps `~/.zoveli`. Verified 2026-12-03; see the record below.
 - [ ] **Linux arm64**: install, rerun, upgrade, doctor, uninstall keeps
       `~/.zoveli`.
 
 Record the host OS build, the shell, the exact commands, and the previous and
 target versions next to the run. If a platform was not exercised, say so in the
 release notes instead of ticking the box.
+
+### Linux x64 verification record (v0.1.6, 2026-12-03)
+
+- **Host:** fresh Vercel Sandbox Firecracker microVM (`iad1`, 2 vCPU, 4 GB),
+  Ubuntu 26.04.1 LTS, kernel `6.18.56`, x86_64. Dedicated user `zoveli`
+  (uid 1001, home `/home/zoveli`) was not in the `sudo` group; nothing ran
+  with elevation.
+- **Shell:** `/bin/sh` -> dash `0.5.12-12ubuntu3`; GNU bash `5.3.9(1)`.
+- **Versions:** previous `v0.1.5` -> target `v0.1.6`; bundled Node
+  `v22.23.4` -> `v22.23.5`.
+- **Commands:** fetched `install/install.sh` from the `v0.1.5` and `v0.1.6`
+  tags (both SHA-256
+  `e28b207d8a6e5277cbcf8eb7777927f1f7236769d726df424f116b24cd41025a`),
+  then ran `sh install-0.1.5.sh --yes --version 0.1.5`; the same command
+  again as the rerun; `zoveli update --yes`; `zoveli doctor`;
+  `sh install-0.1.6.sh --uninstall --yes`; `sh install-0.1.6.sh --yes`.
+  `/remember` and `/recall` were driven through fresh piped sessions.
+- **Result:** all five steps passed. The rerun kept the vault inode and
+  backup set unchanged. The upgrade created and verified
+  `backups/pre-upgrade-20261203-164612-1182` (manifest, `memory.db`, and the
+  Markdown note). Uninstall removed the runtime and launcher but kept
+  `~/.zoveli` byte-for-byte; reinstall found the note. Vault inode
+  `67260168` and SHA-256
+  `ad55326229008f14772526690c76e982d6e637037a872024e1cad2d7aab8813b`
+  matched before uninstall and after reinstall; one backup remained.
+- **First-run warning:** the first `zoveli doctor`, run before any vault
+  write, reported `degraded` for the launcher-default `ZOVELI_VAULT_PATH`
+  parent (`~/.zoveli`) not existing yet. It reported `ok` after the first
+  write; the post-upgrade and post-reinstall runs were `ok`, and no
+  `[ fail ]` check appeared at any point.
 
 ## Hotfixes
 
