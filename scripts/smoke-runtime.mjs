@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -123,6 +123,34 @@ function main() {
     const probe = health.checks.find((entry) => entry.id === 'mathcore-probe');
     check(health.status !== 'fail', `health reported ${health.status}`);
     check(probe?.level === 'ok', `mathcore health probe was ${probe?.level ?? 'missing'}`);
+
+    // A fresh install has no ~/.zoveli yet. The launcher supplies the default
+    // vault path, so it must create the state root before the config audit runs.
+    const freshHome = join(temp, 'fresh-home');
+    mkdirSync(freshHome, { recursive: true });
+    const firstRunEnv = {
+      ...launcherEnv,
+      HOME: freshHome,
+      USERPROFILE: freshHome,
+      LOCALAPPDATA: join(freshHome, 'AppData', 'Local'),
+      XDG_BIN_HOME: join(freshHome, '.local', 'bin'),
+      MATHCORE_AUDIT: join(temp, 'first-run-audit.jsonl'),
+    };
+    delete firstRunEnv.ZOVELI_VAULT_PATH;
+    delete firstRunEnv.ZOVELI_MEMORY_DB;
+    const firstRunDoctor = runLauncher(['doctor'], { env: firstRunEnv });
+    check(
+      existsSync(join(freshHome, '.zoveli')),
+      `launcher did not create the default state directory under ${freshHome}`
+    );
+    check(
+      !firstRunDoctor.includes('WARN env ZOVELI_VAULT_PATH'),
+      `first-run doctor warned about the default vault path:\n${firstRunDoctor}`
+    );
+    check(
+      firstRunDoctor.includes('zoveli doctor: ok'),
+      `first-run doctor did not report ok:\n${firstRunDoctor}`
+    );
 
     console.log(
       `runtime OK: zoveli ${runtime.version}, ${runtime.node}, mathcore ${probe.summary}`
