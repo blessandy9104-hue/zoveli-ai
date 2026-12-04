@@ -135,10 +135,10 @@ for `v0.1.7`; this release is build-verified only.** Linux x64 passed the
 five-step clean-VM checklist on 2026-12-03 for `v0.1.6` (fresh Firecracker VM,
 non-root user), and that record does not cover `v0.1.7`. A true fresh VM for
 macOS or Windows, non-CI arm64 hardware, older macOS releases, and non-Ubuntu
-distributions remain **untested**. Real Windows 10/11 x64 client hardware, Windows on ARM64
-hardware, older Windows builds, corporate-managed machines, and real
-SmartScreen/antivirus blocks also remain **untested**; Windows CI runs on
-Windows Server 2025 rather than a Windows 11 client. CI now builds the native
+distributions remain **untested**. Real Windows 10/11 x64 client hardware,
+Windows on ARM64 hardware, older Windows builds, corporate-managed machines,
+and real SmartScreen/antivirus blocks also remain **untested**; Windows CI runs
+on Windows Server 2025 rather than a Windows 11 client. CI now builds the native
 `windows-arm64` runtime and publishes its archive and checksum, but that leg is
 still non-blocking and no real ARM64 client hardware has run the installer, so
 treat ARM64 as build-verified but hardware-untested. When a release has no
