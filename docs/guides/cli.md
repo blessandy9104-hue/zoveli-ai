@@ -51,6 +51,22 @@ node apps/cli/dist/cli.js
 one-shot commands (`assistant` remains an alias). See [Upgrading](upgrading.md) for the upgrade/rollback flow
 and `pnpm release:check` (maintainers).
 
+## MCP server
+
+`zoveli mcp` starts a local stdio MCP server backed by the in-process host.
+The `zoveli-mcp` bin is equivalent. It exposes every mounted host tool and
+does not need the desktop server on port 8080.
+
+```bash
+zoveli mcp
+# or, from a source checkout after pnpm run build:
+node apps/cli/dist/mcp-bin.js
+```
+
+Only connect MCP clients you trust: the server exposes the same local tools
+the CLI can run. Use `ZOVELI_PLUGINS` / `ZOVELI_DISABLE_PLUGINS` to change the
+mounted set. See [Local and remote MCP servers](remote-mcp.md).
+
 ## Everyday flows
 
 - **Verified math:** `/math solve x^2 - 5x + 6 = 0` → `VERIFIED` + certificate,

@@ -15,6 +15,7 @@
     "desktop": "pnpm --filter @zoveli/desktop run dev",
     "install:mathcore": "pip install -e ./mathcore",
     "mathcore:mcp": "mathcore-mcp",
+    "mcp": "pnpm run build:core && node apps/cli/dist/mcp-bin.js",
     "remote:mcp": "pnpm run build && node scripts/remote-mcp-server.mjs",
     "remote:mcp:start": "node scripts/remote-mcp-server.mjs",
     "vault:backup": "pnpm run build:core && node apps/cli/dist/cli.js backup",

@@ -1,18 +1,20 @@
 {
   "name": "@zoveli/cli",
   "version": "0.1.7",
-  "description": "Zoveli AI command-line assistant",
+  "description": "Zoveli AI command-line assistant and local MCP server",
   "bin": {
     "zoveli": "./dist/cli.js",
-    "assistant": "./dist/cli.js"
+    "assistant": "./dist/cli.js",
+    "zoveli-mcp": "./dist/mcp-bin.js"
   },
   "scripts": {
-    "build": "tsdown",
-    "dev": "tsdown --watch",
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch",
     "start": "node dist/cli.js",
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@zoveli/config-audit": "workspace:*",
     "@zoveli/core": "workspace:*",
     "@zoveli/diagnostics": "workspace:*",

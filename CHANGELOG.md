@@ -9,6 +9,17 @@ the new section **before** running `pnpm release:check --release`.
 
 ## [Unreleased]
 
+### Added
+
+- `zoveli mcp` and the `zoveli-mcp` bin start a local stdio MCP server that
+  boots the host in-process, so MCP clients no longer need the desktop server
+  on `127.0.0.1:8080`. The legacy bridge remains available.
+
+### Fixed
+
+- The `@zoveli/cli` package `build` and `dev` scripts now use the repo's
+  `tsc` path; the previous `tsdown` invocation failed with "No input files".
+
 ## [0.1.7] - 2026-12-04
 
 ### Security

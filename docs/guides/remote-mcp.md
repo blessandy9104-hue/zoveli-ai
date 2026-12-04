@@ -5,10 +5,37 @@
 > [Before public exposure](#before-public-exposure) before putting it on the
 > internet.
 
+## Local stdio server (recommended)
+
+`zoveli mcp` starts a local stdio MCP server. The `zoveli-mcp` bin is the same
+entry point. It boots `ZoveliHost` in-process, mounts the default plugins, and
+exposes every mounted tool over stdin/stdout. It does **not** need the desktop
+server or a network port.
+
+```bash
+# From a source checkout after pnpm run build:
+node apps/cli/dist/mcp-bin.js
+
+# Installed CLI:
+zoveli mcp
+```
+
+The server uses the official `@modelcontextprotocol/sdk`, reports
+`serverInfo.name = "zoveli-local"` and the package version, and keeps stdout
+reserved for JSON-RPC. Plugin output is routed to stderr.
+
+Security: the local server exposes the same tools the CLI can run, including
+filesystem, shell, and system tools. Only connect MCP clients you trust. Use
+`ZOVELI_PLUGINS` / `ZOVELI_DISABLE_PLUGINS` to change the mounted tool set.
+
+The legacy `scripts/zoveli-mcp-server.mjs` bridge remains for desktop-server
+setups: it reads `GET /api/tools` and posts `POST /api/run` on the desktop
+server, and is loopback-only (`ZOVELI_URL` must be an HTTP loopback address).
+
 ## What exists today
 
-Before this change Zoveli had one MCP surface: `scripts/zoveli-mcp-server.mjs`,
-a **local stdio** bridge that reads `GET /api/tools` and posts
+Before the remote server, Zoveli had one MCP surface: the legacy
+`scripts/zoveli-mcp-server.mjs` bridge. It reads `GET /api/tools` and posts
 `POST /api/run` on the desktop server. It is loopback-only (`ZOVELI_URL` must
 be an HTTP loopback address), so it cannot be used as a hosted service.
 

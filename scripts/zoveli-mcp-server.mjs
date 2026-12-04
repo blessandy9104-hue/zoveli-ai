@@ -1,5 +1,15 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
+
+const packageVersion = (() => {
+  try {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    return typeof pkg.version === 'string' ? pkg.version : '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+})();
 
 const baseUrl = new URL(process.env.ZOVELI_URL || 'http://127.0.0.1:8080');
 const host = baseUrl.hostname.toLowerCase();
@@ -55,7 +65,7 @@ async function handle(message) {
       return send({ jsonrpc: '2.0', id, result: {
         protocolVersion: params.protocolVersion || '2025-03-26',
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'zoveli-local', version: '0.1.0' },
+        serverInfo: { name: 'zoveli-local', version: packageVersion },
         instructions: 'Zoveli local-first tools. Use mathcore tools for calculations; they return independently verified results.',
       } });
     }

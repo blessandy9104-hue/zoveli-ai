@@ -7,6 +7,7 @@ function printHelp(): void {
 
 Usage:
   zoveli                          start the interactive assistant
+  zoveli mcp                      start the local stdio MCP server
   zoveli config-check [--json]    validate environment configuration
   zoveli doctor [--json]          installation and dependency diagnostics
   zoveli health [--offline]       runtime/config/vault/MCP health rollup
@@ -34,6 +35,11 @@ async function main() {
   }
   // Command modules load lazily: --version/--help never import the host, and
   // each subcommand pays only for the graph it needs.
+  if (argv[0] === 'mcp') {
+    const { runMcpServer } = await import('./mcp.js');
+    await runMcpServer();
+    return;
+  }
   if (argv[0] === 'config-check') {
     const { runConfigCheck } = await import('./config-check.js');
     process.exitCode = await runConfigCheck(argv.slice(1));
