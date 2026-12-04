@@ -130,11 +130,12 @@ arm64 GitHub runners, the macOS arm64 and Intel GitHub runners, and the
 opt-in, uninstall, and vault preservation). Windows is also tested under both
 Windows PowerShell 5.1 and PowerShell 7 with the child process pinned to the
 **Restricted** execution policy; the PowerShell acceptance uses a path with
-spaces and a non-ASCII user profile. Linux x64 passed the five-step clean-VM
-checklist on 2026-12-03 for `v0.1.6` (fresh Firecracker VM, non-root user);
-`v0.1.7` did not repeat that run. A true fresh VM for macOS or Windows, non-CI
-arm64 hardware, older macOS releases, and non-Ubuntu distributions remain
-**untested**. Real Windows 10/11 x64 client hardware, Windows on ARM64
+spaces and a non-ASCII user profile. **No new clean-VM verification was run
+for `v0.1.7`; this release is build-verified only.** Linux x64 passed the
+five-step clean-VM checklist on 2026-12-03 for `v0.1.6` (fresh Firecracker VM,
+non-root user), and that record does not cover `v0.1.7`. A true fresh VM for
+macOS or Windows, non-CI arm64 hardware, older macOS releases, and non-Ubuntu
+distributions remain **untested**. Real Windows 10/11 x64 client hardware, Windows on ARM64
 hardware, older Windows builds, corporate-managed machines, and real
 SmartScreen/antivirus blocks also remain **untested**; Windows CI runs on
 Windows Server 2025 rather than a Windows 11 client. CI now builds the native
