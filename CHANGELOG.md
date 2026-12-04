@@ -9,6 +9,8 @@ the new section **before** running `pnpm release:check --release`.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-04
+
 ### Security
 
 - Pin the transitive `cross-spawn` dependency to 7.1.0, fixing
