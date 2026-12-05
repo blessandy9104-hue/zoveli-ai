@@ -2,7 +2,9 @@
 
 Zoveli is built so you can check the machine's work instead of trusting a
 vendor's summary. This page describes exactly what stays local, what can leave
-your machine, and how to inspect the records.
+your machine, and how to inspect the records. See the
+[privacy statement](PRIVACY.md) for the standalone summary and retention
+policy.
 
 ## The short version
 
@@ -37,6 +39,9 @@ sandboxing.
 | Local Ollama chat          | Nothing                                                        | Stays on your machine                                             |
 | Verified math              | Nothing                                                        | Local `mathcore` process                                          |
 | Local tools                | Nothing                                                        | Your machine                                                      |
+| Email login code (opt-in)  | Recipient address and one-time code                            | The SMTP server in `ZOVELI_SMTP_URL`; local console when unset     |
+| Update check or install    | Release lookup (IP and standard HTTP headers) and the archive  | GitHub (`api.github.com`, release hosts) over HTTPS; SHA-256 checked |
+| Remote MCP client (opt-in) | Allowlisted math tool names, arguments, and results            | The remote MCP server you connect to                              |
 
 Zoveli never sends the math audit log, the SQLite memory database, or the
 Markdown vault to a model provider. The memory brief is added to chat only for a

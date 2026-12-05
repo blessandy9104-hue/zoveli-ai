@@ -14,6 +14,26 @@ the new section **before** running `pnpm release:check --release`.
 - `zoveli mcp` and the `zoveli-mcp` bin start a local stdio MCP server that
   boots the host in-process, so MCP clients no longer need the desktop server
   on `127.0.0.1:8080`. The legacy bridge remains available.
+- The remote MCP server caps in-flight `tools/call` requests per credential
+  (default 4). Excess calls get HTTP `429` with
+  `error: "too many concurrent tool calls"`; `ping`, `tools/list`, and
+  `server/discover` stay available, and slots are released when a call fails.
+  Configure the cap with a credential's `maxConcurrent` or
+  `ZOVELI_REMOTE_MCP_MAX_CONCURRENT_TOOL_CALLS`.
+- Add `docs/PRIVACY.md`, a standalone privacy statement covering local storage,
+  opt-in network flows (cloud models, web research, updater, SMTP login codes,
+  remote MCP), retention, and deletion. The README and trust page link to it.
+
+### Changed
+
+- Document remote MCP tool discovery and concurrency behavior in
+  `docs/guides/remote-mcp.md`, and add updater and optional SMTP rows to the
+  trust data-flow table.
+
+### Removed
+
+- Remove the unused `openclaw-plugin/package.json` manifest. It was outside the
+  pnpm workspace, referenced a missing `index.js`, and had no consumers.
 
 ### Fixed
 
@@ -21,6 +41,13 @@ the new section **before** running `pnpm release:check --release`.
   workspace dependencies, so a subpath build works from a clean checkout.
   The previous `tsdown` invocation failed with "No input files"; `dev` now
   uses `tsc --watch`.
+
+### Security
+
+- Bump the `cross-spawn` override to 7.1.1 for CVE-2026-137197 /
+  GHSA-w3gc-668g-rf8f (command injection on Windows when spawning batch
+  files), in addition to the 7.1.0 fix for CVE-2026-137199 /
+  GHSA-ghv9-86vm-4v8m.
 
 ## [0.1.7] - 2026-12-04
 

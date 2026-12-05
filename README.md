@@ -13,7 +13,7 @@
 > [docs/interfaces.md](docs/interfaces.md) for the support tiers and
 > [docs/core-plugins.md](docs/core-plugins.md) for what counts as core vs experimental.
 
-Website: **https://blessandy9104-hue.github.io/zoveli-ai/** · Trust & Transparency: **[docs/TRUST.md](docs/TRUST.md)**
+Website: **https://blessandy9104-hue.github.io/zoveli-ai/** · Trust & Transparency: **[docs/TRUST.md](docs/TRUST.md)** · Privacy: **[docs/PRIVACY.md](docs/PRIVACY.md)**
 
 [![CI](https://github.com/blessandy9104-hue/zoveli-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/blessandy9104-hue/zoveli-ai/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/blessandy9104-hue/zoveli-ai/blob/main/LICENSE)
@@ -401,7 +401,7 @@ shorthand is available after installing the portable launcher.
 
 ## Documentation
 
-- [Trust & Transparency](docs/TRUST.md) · [Security policy](SECURITY.md)
+- [Trust & Transparency](docs/TRUST.md) · [Privacy](docs/PRIVACY.md) · [Security policy](SECURITY.md)
 - [Models and Cloud Brain](docs/guides/models.md) · [Interfaces](docs/interfaces.md)
 - [Architecture](docs/architecture.md)
 - [Math intelligence subsystem](docs/math-subsystem.md) · [Memory store](docs/memory-store.md)
