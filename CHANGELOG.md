@@ -17,8 +17,10 @@ the new section **before** running `pnpm release:check --release`.
 
 ### Fixed
 
-- The `@zoveli/cli` package `build` and `dev` scripts now use the repo's
-  `tsc` path; the previous `tsdown` invocation failed with "No input files".
+- The `@zoveli/cli` package `build` script now compiles the CLI and its
+  workspace dependencies, so a subpath build works from a clean checkout.
+  The previous `tsdown` invocation failed with "No input files"; `dev` now
+  uses `tsc --watch`.
 
 ## [0.1.7] - 2026-12-04
 

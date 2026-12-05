@@ -8,9 +8,10 @@
     "zoveli-mcp": "./dist/mcp-bin.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "pnpm --filter @zoveli/cli... exec tsc -p tsconfig.json",
     "dev": "tsc -p tsconfig.json --watch",
     "start": "node dist/cli.js",
+    "mcp": "node dist/mcp-bin.js",
     "clean": "rm -rf dist"
   },
   "dependencies": {
