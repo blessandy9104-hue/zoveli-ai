@@ -24,6 +24,36 @@ The server uses the official `@modelcontextprotocol/sdk`, reports
 `serverInfo.name = "zoveli-local"` and the package version, and keeps stdout
 reserved for JSON-RPC. Plugin output is routed to stderr.
 
+Typical MCP client configuration for an installed CLI:
+
+```json
+{
+  "mcpServers": {
+    "zoveli": {
+      "command": "zoveli",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+For a source checkout, point the client at the built entry point directly:
+
+```json
+{
+  "mcpServers": {
+    "zoveli": {
+      "command": "node",
+      "args": ["/absolute/path/to/zoveli-ai/apps/cli/dist/mcp-bin.js"]
+    }
+  }
+}
+```
+
+Run `pnpm run build` first. The `zoveli-mcp` bin is equivalent when the CLI is
+installed as a package. Point clients at the executable directly; wrappers
+that write to stdout can corrupt the JSON-RPC stream.
+
 Security: the local server exposes the same tools the CLI can run, including
 filesystem, shell, and system tools. Only connect MCP clients you trust. Use
 `ZOVELI_PLUGINS` / `ZOVELI_DISABLE_PLUGINS` to change the mounted tool set.
