@@ -6,8 +6,9 @@ import { readFileSync } from 'node:fs';
  * The server accepts either a single shorthand bearer token
  * (`ZOVELI_REMOTE_MCP_TOKEN`) or a named credentials file
  * (`ZOVELI_REMOTE_MCP_CREDENTIALS_FILE`). Each credential gets its own
- * token bucket for rate limiting and its own in-memory usage record, so one
- * client's consumption can never bleed into another's.
+ * token bucket for rate limiting, its own in-flight tool-call counter, and
+ * its own in-memory usage record, so one client's consumption can never
+ * bleed into another's.
  *
  * Minimum token strength is 32 characters; shorter tokens are rejected at
  * startup so weak configuration fails closed instead of deploying silently.
@@ -15,10 +16,12 @@ import { readFileSync } from 'node:fs';
 
 export const CREDENTIALS_FILE_ENV = 'ZOVELI_REMOTE_MCP_CREDENTIALS_FILE';
 export const TOKEN_ENV = 'ZOVELI_REMOTE_MCP_TOKEN';
+export const MAX_CONCURRENT_ENV = 'ZOVELI_REMOTE_MCP_MAX_CONCURRENT_TOOL_CALLS';
 
 export const MIN_TOKEN_LENGTH = 32;
 export const DEFAULT_REQUESTS_PER_MINUTE = 60;
 export const DEFAULT_BURST = 10;
+export const DEFAULT_MAX_CONCURRENT = 4;
 
 export interface Credential {
   /** Human-readable name for the credential (used in logs/metrics only). */
@@ -29,6 +32,8 @@ export interface Credential {
   requestsPerMinute: number;
   /** Maximum burst above the sustained rate. */
   burst: number;
+  /** Maximum in-flight `tools/call` requests. Defaults to 4. */
+  maxConcurrent?: number;
 }
 
 export interface UsageSnapshot {
@@ -70,6 +75,10 @@ class TokenBucket {
 interface CredentialState {
   credential: Credential;
   bucket: TokenBucket;
+  /** Resolved per-credential concurrency cap (default applied). */
+  maxConcurrent: number;
+  /** Tool calls currently in flight for this credential. */
+  inFlight: number;
   usage: {
     requests: number;
     blockedRequests: number;
@@ -77,11 +86,23 @@ interface CredentialState {
   };
 }
 
+/** Parse a positive concurrency value, falling back when absent/invalid. */
+function positiveConcurrency(raw: unknown, fallback: number): number {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw >= 1
+    ? Math.floor(raw)
+    : fallback;
+}
+
 /**
- * Parse the credentials file. Each entry may use `requestsPerMinute` and
- * `burst` overrides; missing values fall back to the defaults above.
+ * Parse the credentials file. Each entry may use `requestsPerMinute`,
+ * `burst`, and `maxConcurrent` overrides; missing values fall back to the
+ * defaults above (and to `defaultMaxConcurrent` for the env-configured cap).
  */
-function parseCredentialsFile(text: string, label: string): Credential[] {
+function parseCredentialsFile(
+  text: string,
+  label: string,
+  defaultMaxConcurrent: number = DEFAULT_MAX_CONCURRENT,
+): Credential[] {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -122,6 +143,7 @@ function parseCredentialsFile(text: string, label: string): Credential[] {
     seenTokens.add(token);
     const rpmRaw = (entry as { requestsPerMinute?: unknown }).requestsPerMinute;
     const burstRaw = (entry as { burst?: unknown }).burst;
+    const maxConcurrentRaw = (entry as { maxConcurrent?: unknown }).maxConcurrent;
     const requestsPerMinute =
       typeof rpmRaw === 'number' && Number.isFinite(rpmRaw) && rpmRaw > 0
         ? rpmRaw
@@ -130,7 +152,11 @@ function parseCredentialsFile(text: string, label: string): Credential[] {
       typeof burstRaw === 'number' && Number.isFinite(burstRaw) && burstRaw > 0
         ? burstRaw
         : DEFAULT_BURST;
-    out.push({ name, token, requestsPerMinute, burst });
+    const maxConcurrent = positiveConcurrency(
+      maxConcurrentRaw,
+      defaultMaxConcurrent,
+    );
+    out.push({ name, token, requestsPerMinute, burst, maxConcurrent });
   }
   if (out.length === 0) {
     throw new Error(`${label} is empty. Add at least one credential entry.`);
@@ -146,6 +172,12 @@ export function resolveCredentials(
   env: NodeJS.ProcessEnv,
   readFile: (path: string) => string = (path: string) => readFileSync(path, 'utf8'),
 ): Credential[] {
+  const envCap = (env[MAX_CONCURRENT_ENV] || '').trim();
+  const parsedCap = envCap ? Number(envCap) : Number.NaN;
+  const defaultMaxConcurrent = positiveConcurrency(
+    parsedCap,
+    DEFAULT_MAX_CONCURRENT,
+  );
   const file = (env[CREDENTIALS_FILE_ENV] || '').trim();
   if (file) {
     const label = `${CREDENTIALS_FILE_ENV} (${file})`;
@@ -156,7 +188,7 @@ export function resolveCredentials(
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(`cannot read ${label}: ${message}`);
     }
-    return parseCredentialsFile(text, label);
+    return parseCredentialsFile(text, label, defaultMaxConcurrent);
   }
   const token = (env[TOKEN_ENV] || '').trim();
   if (!token) return [];
@@ -172,6 +204,7 @@ export function resolveCredentials(
       token,
       requestsPerMinute: DEFAULT_REQUESTS_PER_MINUTE,
       burst: DEFAULT_BURST,
+      maxConcurrent: defaultMaxConcurrent,
     },
   ];
 }
@@ -188,6 +221,8 @@ export class CredentialManager {
       this.byToken.set(c.token, {
         credential: c,
         bucket: new TokenBucket(c.requestsPerMinute, c.burst),
+        maxConcurrent: c.maxConcurrent ?? DEFAULT_MAX_CONCURRENT,
+        inFlight: 0,
         usage: { requests: 0, blockedRequests: 0, lastRequestAt: null },
       });
     }
@@ -221,6 +256,24 @@ export class CredentialManager {
       state.usage.blockedRequests += 1;
     }
     return allowed;
+  }
+
+  /**
+   * Reserve a tool-execution slot for the named credential. Returns false
+   * when the credential already has its maximum number of calls in flight.
+   */
+  tryAcquireSlot(name: string): boolean {
+    const state = this.stateFor(name);
+    if (!state) return false;
+    if (state.inFlight >= state.maxConcurrent) return false;
+    state.inFlight += 1;
+    return true;
+  }
+
+  /** Release a slot previously reserved with `tryAcquireSlot`. */
+  releaseSlot(name: string): void {
+    const state = this.stateFor(name);
+    if (state && state.inFlight > 0) state.inFlight -= 1;
   }
 
   /** Take a read-only snapshot of per-credential usage (no tokens exposed). */

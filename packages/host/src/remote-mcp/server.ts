@@ -30,7 +30,7 @@ import {
  *   - Origin validation on all incoming connections (DNS rebinding protection).
  *   - Bearer token auth on every request (401 + WWW-Authenticate).
  *   - Tokens never appear in URLs or logs.
- *   - Per-credential rate limits and usage accounting.
+ *   - Per-credential rate limits, concurrency caps, and usage accounting.
  *   - Strict header/body cross-validation (HeaderMismatch -32020).
  */
 
@@ -342,6 +342,14 @@ function safeId(message: unknown): JsonRpcId {
   const id = (message as { id?: unknown }).id;
   if (typeof id === 'string' || typeof id === 'number' || id === null) return id;
   return null;
+}
+
+/** True when a payload (single message or batch) dispatches a tool call. */
+function payloadHasToolCall(payload: unknown): boolean {
+  const messages = Array.isArray(payload) ? payload : [payload];
+  return messages.some(
+    (message) => isObject(message) && message.method === 'tools/call',
+  );
 }
 
 /** Extract the modern protocol version from a message's `_.meta`, if present. */
@@ -856,12 +864,34 @@ export function createRemoteMcpRequestHandler(
       }
     }
 
-    const outcome = await handlePayload(payload, era);
-    if (outcome.status === 202) {
-      sendEmpty(res, 202);
-      return;
+    // --- Concurrency cap (tool calls only) ---
+    // Catalog reads (ping, tools/list, server/discover) are cheap; only tool
+    // execution can hold a mathcore slot, so only tools/call is capped.
+    let slotHeld = false;
+    if (payloadHasToolCall(payload) && credentialManager) {
+      if (!credentialManager.tryAcquireSlot(credentialName)) {
+        sendJson(res, 429, {
+          ok: false,
+          error: 'too many concurrent tool calls',
+          retryAfter: 1,
+        });
+        return;
+      }
+      slotHeld = true;
     }
-    sendJson(res, outcome.status, outcome.body);
+
+    try {
+      const outcome = await handlePayload(payload, era);
+      if (outcome.status === 202) {
+        sendEmpty(res, 202);
+        return;
+      }
+      sendJson(res, outcome.status, outcome.body);
+    } finally {
+      if (slotHeld && credentialManager) {
+        credentialManager.releaseSlot(credentialName);
+      }
+    }
   }
 
   return (req, res) => {

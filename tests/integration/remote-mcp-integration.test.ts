@@ -100,6 +100,8 @@ afterEach(async () => {
       (server) =>
         new Promise<void>((resolve) => {
           server.close(() => resolve());
+          // Release in-flight requests so a failed assertion cannot hang close.
+          server.closeAllConnections();
         }),
     ),
   );
@@ -1090,5 +1092,225 @@ describe('usage accounting concurrency', () => {
       expect(serialized).not.toContain(aliceToken);
       expect(serialized).not.toContain(bobToken);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Concurrency limit tests — cap in-flight tool calls per credential
+// ---------------------------------------------------------------------------
+
+const ALICE_TOKEN = 'alice-token-0123456789abcdef01234567';
+const BOB_TOKEN = 'bob-token-0123456789abcdef0123456789';
+
+function bearer(token: string): Record<string, string> {
+  return { authorization: `Bearer ${token}` };
+}
+
+function toolCallBody(id: number, expression: string): Record<string, unknown> {
+  return {
+    jsonrpc: '2.0',
+    id,
+    method: 'tools/call',
+    params: { name: 'mathcore_compute', arguments: { expression } },
+  };
+}
+
+async function waitForCondition(
+  predicate: () => boolean,
+  timeoutMs = 2000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!predicate()) {
+    if (Date.now() > deadline) {
+      throw new Error('timed out waiting for condition');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
+interface GatedHost extends RemoteToolHost {
+  calls: Array<{ name: string; args: Record<string, unknown> }>;
+  started: number;
+  releaseOne(): void;
+  releaseAll(): void;
+  waitForStarted(count: number, timeoutMs?: number): Promise<void>;
+}
+
+/** A host whose tool calls stay in flight until the test releases them. */
+function gatedHost(): GatedHost {
+  const releases: Array<() => void> = [];
+  const host: GatedHost = {
+    calls: [],
+    started: 0,
+    releaseOne() {
+      const release = releases.shift();
+      if (release) release();
+    },
+    releaseAll() {
+      while (releases.length > 0) host.releaseOne();
+    },
+    async waitForStarted(count: number, timeoutMs = 2000) {
+      await waitForCondition(() => host.started >= count, timeoutMs);
+    },
+    tools: () => [
+      {
+        name: 'mathcore_compute',
+        description: 'Compute a math expression',
+        parameters: {
+          type: 'object',
+          properties: { expression: { type: 'string' } },
+        },
+      },
+    ],
+    async runTool(name, args = {}) {
+      host.calls.push({ name, args });
+      host.started += 1;
+      await new Promise<void>((resolve) => releases.push(resolve));
+      return `completed ${String(args.expression ?? '')}`;
+    },
+  };
+  return host;
+}
+
+describe('concurrency limits', () => {
+  it('rejects a parallel tool call once a credential reaches its cap', async () => {
+    const gate = gatedHost();
+    const manager = new CredentialManager([
+      {
+        name: 'alice',
+        token: ALICE_TOKEN,
+        requestsPerMinute: 600,
+        burst: 100,
+        maxConcurrent: 1,
+      },
+    ]);
+    const { url } = await start({
+      credentials: manager,
+      host: gate,
+      allowedTools: ['mathcore_compute'],
+    });
+
+    const first = rawPost(url, toolCallBody(1, 'first'), bearer(ALICE_TOKEN));
+    await gate.waitForStarted(1);
+
+    const second = await rawPost(url, toolCallBody(2, 'second'), bearer(ALICE_TOKEN));
+    expect(second.status).toBe(429);
+    const secondBody = (await second.json()) as any;
+    expect(secondBody.error).toBe('too many concurrent tool calls');
+    expect(gate.calls.length).toBe(1);
+
+    gate.releaseOne();
+    expect((await first).status).toBe(200);
+
+    // The slot is released after the first call completes.
+    const third = rawPost(url, toolCallBody(3, 'third'), bearer(ALICE_TOKEN));
+    await gate.waitForStarted(2);
+    gate.releaseOne();
+    expect((await third).status).toBe(200);
+  });
+
+  it('one credential at its concurrency cap does not block another', async () => {
+    const gate = gatedHost();
+    const manager = new CredentialManager([
+      {
+        name: 'alice',
+        token: ALICE_TOKEN,
+        requestsPerMinute: 600,
+        burst: 100,
+        maxConcurrent: 1,
+      },
+      {
+        name: 'bob',
+        token: BOB_TOKEN,
+        requestsPerMinute: 600,
+        burst: 100,
+        maxConcurrent: 1,
+      },
+    ]);
+    const { url } = await start({
+      credentials: manager,
+      host: gate,
+      allowedTools: ['mathcore_compute'],
+    });
+
+    const aliceCall = rawPost(url, toolCallBody(1, 'alice-job'), bearer(ALICE_TOKEN));
+    await gate.waitForStarted(1);
+
+    const bobCall = rawPost(url, toolCallBody(2, 'bob-job'), bearer(BOB_TOKEN));
+    await gate.waitForStarted(2);
+
+    gate.releaseAll();
+    const [aliceRes, bobRes] = await Promise.all([aliceCall, bobCall]);
+    expect(aliceRes.status).toBe(200);
+    expect(bobRes.status).toBe(200);
+  });
+
+  it('does not apply the concurrency cap to non-tool-call requests', async () => {
+    const gate = gatedHost();
+    const manager = new CredentialManager([
+      {
+        name: 'alice',
+        token: ALICE_TOKEN,
+        requestsPerMinute: 600,
+        burst: 100,
+        maxConcurrent: 1,
+      },
+    ]);
+    const { url } = await start({
+      credentials: manager,
+      host: gate,
+      allowedTools: ['mathcore_compute'],
+    });
+
+    const held = rawPost(url, toolCallBody(1, 'held'), bearer(ALICE_TOKEN));
+    await gate.waitForStarted(1);
+
+    // Catalog reads are cheap and stay available while a tool call is running.
+    const list = await rawPost(
+      url,
+      { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
+      bearer(ALICE_TOKEN),
+    );
+    expect(list.status).toBe(200);
+
+    gate.releaseOne();
+    expect((await held).status).toBe(200);
+  });
+
+  it('defaults to four concurrent tool calls per credential', async () => {
+    const gate = gatedHost();
+    const manager = new CredentialManager([
+      {
+        name: 'alice',
+        token: ALICE_TOKEN,
+        requestsPerMinute: 600,
+        burst: 100,
+      },
+    ]);
+    const { url } = await start({
+      credentials: manager,
+      host: gate,
+      allowedTools: ['mathcore_compute'],
+    });
+
+    const settled: number[] = [];
+    const pending = Array.from({ length: 5 }, (_, i) =>
+      rawPost(url, toolCallBody(i + 1, `job-${i + 1}`), bearer(ALICE_TOKEN)).then(
+        (response) => {
+          settled.push(response.status);
+          return response;
+        },
+      ),
+    );
+
+    await gate.waitForStarted(4);
+    await waitForCondition(() => settled.length === 1);
+    expect(settled).toEqual([429]);
+    expect(gate.calls.length).toBe(4);
+
+    gate.releaseAll();
+    const responses = await Promise.all(pending);
+    expect(responses.filter((r) => r.status === 200).length).toBe(4);
+    expect(responses.filter((r) => r.status === 429).length).toBe(1);
   });
 });

@@ -27,9 +27,11 @@ export type {
 export {
   CREDENTIALS_FILE_ENV,
   TOKEN_ENV,
+  MAX_CONCURRENT_ENV,
   MIN_TOKEN_LENGTH,
   DEFAULT_REQUESTS_PER_MINUTE,
   DEFAULT_BURST,
+  DEFAULT_MAX_CONCURRENT,
   type Credential,
   type UsageSnapshot,
   resolveCredentials,

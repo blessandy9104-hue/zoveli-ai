@@ -148,6 +148,41 @@ small catalog.
 
 Tool ids are the existing local ids; nothing is renamed or invented.
 
+## Tool discovery
+
+MCP clients discover tools through the protocol, not through a static file:
+
+- **Local stdio (`zoveli mcp`)**: `tools/list` is computed from the live host at
+  request time, so it reflects the plugins mounted at process start. The default
+  runtime exposes 59 tools; `ZOVELI_PLUGINS` and `ZOVELI_DISABLE_PLUGINS` change
+  the mounted set before the server starts. Restart the process after changing
+  them.
+- **Remote HTTP server**: the catalog is frozen at startup from the resolved
+  allowlist (16 math tools by default). A request cannot add tools, and unknown
+  ids fail startup. `tools/list` and `server/discover` return cache hints
+  (`ttlMs` of 5 minutes and 1 hour respectively); clients may cache the list for
+  that window. Restart the server to apply an allowlist change.
+- **Desktop bridge**: `GET /api/tools` returns the live tool list from the
+  desktop server, and `scripts/zoveli-mcp-server.mjs` forwards it; the desktop
+  itself uses `/api/run` for execution.
+
+To verify discovery without an MCP client:
+
+```bash
+# Local stdio: initialize and list tools (stdout is JSON-RPC)
+node apps/cli/dist/mcp-bin.js
+
+# Remote: legacy-era list
+curl -s http://127.0.0.1:8790/mcp \
+  -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+If a tool is missing from `tools/list`, check the mounted plugin set (local) or
+the allowlist source printed at startup (remote) before changing client
+configuration. Clients that cache tool lists may need a restart to see a
+server-side change.
+
 ## Included in the default allowlist
 
 All included tools are deterministic verified-math operations. They read only
@@ -227,13 +262,15 @@ Credentials file format:
     "name": "alice",
     "token": "alice-token-0123456789abcdef0123456789",
     "requestsPerMinute": 60,
-    "burst": 10
+    "burst": 10,
+    "maxConcurrent": 4
   },
   {
     "name": "bob",
     "token": "bob-token-0123456789abcdef0123456789",
     "requestsPerMinute": 120,
-    "burst": 20
+    "burst": 20,
+    "maxConcurrent": 4
   }
 ]
 ```
@@ -251,6 +288,22 @@ Each credential has an independent token bucket:
 
 Rate-limited requests get `429 Too Many Requests`. One credential being rate
 limited does not affect another.
+
+## Concurrency limiting
+
+Each credential also has an independent cap on in-flight `tools/call` requests:
+
+- `maxConcurrent`: parallel tool calls allowed per credential (default 4)
+- The cap applies only to tool execution; `ping`, `tools/list`, and
+  `server/discover` stay available while calls are running.
+- Requests over the cap get `429 Too Many Requests` with
+  `error: "too many concurrent tool calls"` and `retryAfter: 1`. Slots are
+  released when the call finishes, including when the tool fails.
+- A credential at its cap does not block other credentials.
+
+`ZOVELI_REMOTE_MCP_MAX_CONCURRENT_TOOL_CALLS` sets the default for credentials
+that do not specify `maxConcurrent` (including the single-token shorthand). Use
+the per-credential field when one client needs more parallel math capacity.
 
 ## Origin validation
 
@@ -307,6 +360,7 @@ Environment:
 | `ZOVELI_REMOTE_MCP_ORIGINS` | unset | Comma-separated allowed origins (remote binds). |
 | `ZOVELI_REMOTE_MCP_RATE_LIMIT_RPM` | `60` | Requests per minute per credential. |
 | `ZOVELI_REMOTE_MCP_RATE_LIMIT_BURST` | `10` | Burst allowance per credential. |
+| `ZOVELI_REMOTE_MCP_MAX_CONCURRENT_TOOL_CALLS` | `4` | Default in-flight tool-call cap per credential; a file entry's `maxConcurrent` overrides it. |
 | `ZOVELI_REMOTE_MCP_ALLOWED_TOOLS` | unset | Comma-separated allowlist. |
 | `ZOVELI_REMOTE_MCP_ALLOWLIST_FILE` | unset | JSON allowlist file. |
 | `ZOVELI_MATH_MEMORIZE` | `0` in the remote process | Set `1` only for intentional single-tenant proof memory. |
@@ -367,8 +421,9 @@ public service. Before exposing it:
    bearer tokens over plain HTTP.
 2. Use a managed secret for `ZOVELI_REMOTE_MCP_TOKEN` or a credentials file;
    rotate it and add per-client credentials/rate limits.
-3. Use per-credential rate limits (built in) and add concurrency limits if
-   needed (the desktop rate limiter is not part of this server).
+3. Keep the built-in per-credential rate and concurrency limits (defaults:
+   60 requests/minute and 4 in-flight tool calls) and tune them for your
+   clients; add a queue or back-pressure if you need more parallel capacity.
 4. Decide on tenant isolation: the current server is stateless but shares one
    mathcore process/audit log. Do not enable `ZOVELI_MATH_MEMORIZE=1` for
    multiple tenants.
