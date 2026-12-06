@@ -57,6 +57,7 @@ and never change the default surface.
 - **Memory:** agent tools → SQLite store (`~/.zoveli/memory.db`, FTS5-ranked) → Markdown export mirror (`knowledge-vault/`) → wiki-link graph (`graph`). Legacy `.md` files import once on first boot.
 - **Intelligence (opt-in):** agent tools → one governor → deterministic domain (`documents`, `market`, `planning`, `preferences`) → evidence and verification level → hash-chained receipt. Document roots are allowlisted via `ZOVELI_INTEL_ROOTS`; state lives under `ZOVELI_INTEL_DATA_DIR` (default `~/.zoveli/intelligence`). The governor is created on first use, so a broken store cannot block host startup.
 - **Languages:** `language_detect` → `language_analyze`/`lint` → `language_format` → `language_run_tests`; tooling guide via `language_get_tooling`.
+- **Functional self-model:** `self_model` / the `self-model` service → live `tool-inventory`, `capability`, `memory-store`, `math-intelligence`, `persona`, and `host-efficiency` services → JSON or Markdown snapshot. It is read-only, asserts only mounted abilities, uses `null` for missing services, and is explicitly not a consciousness claim.
 
 ## Profiles and runtime
 

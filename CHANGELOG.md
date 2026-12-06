@@ -32,8 +32,25 @@ the new section **before** running `pnpm release:check --release`.
   `zoveli local [--json]` reports readiness, endpoint, and model;
   `zoveli health`, `zoveli doctor`, and `config-check` include the resolved
   local model.
+- Cache semantic-recall document embeddings in SQLite as per-vector int8 codes
+  (schema v2 `embeddings` table, 24-byte header, ~3.8x smaller than float32).
+  Recall embeds only cache misses, invalidates on body/title changes, and
+  stores a content hash per `(note, model)`. The benchmark's adoption gate
+  found zero recall@1/MRR loss at 3.9–4.0x compression across ten regimes;
+  `ZOVELI_EMBED_INDEX=0` restores the legacy float path.
+- Add a read-only `self_model` tool and `self-model` service. The snapshot
+  reports runtime, mounted tools, capability groups, memory and embedding
+  counts, math verification counters, persona, and bounded efficiency samples
+  from live services only. It states explicitly that Zoveli is software, not a
+  person, and is not a consciousness test; missing services produce `null`
+  sections instead of guesses.
 
 ### Changed
+
+- The runtime system prompt and every persona now state plainly that Zoveli is
+  software and must never claim to be conscious, sentient, self-aware, or a
+  general intelligence. Capability reports stay limited to mounted tools.
+- The default tool surface grows by one (`self_model`), from 59 to 60 tools.
 
 - Document remote MCP tool discovery and concurrency behavior in
   `docs/guides/remote-mcp.md`, and add updater and optional SMTP rows to the

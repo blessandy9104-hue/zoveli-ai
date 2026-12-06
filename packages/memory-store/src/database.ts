@@ -24,7 +24,7 @@ const DatabaseSync = loadDatabaseSync();
  * version; opening a newer database with an older binary is refused instead
  * of silently corrupting it.
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export interface Migration {
   version: number;
@@ -56,6 +56,27 @@ export const MIGRATIONS: Migration[] = [
           PRIMARY KEY(from_title, to_title)
         );
         CREATE INDEX IF NOT EXISTS idx_links_to ON links(to_title);
+      `);
+    },
+  },
+  {
+    version: 2,
+    description: 'int8 embedding index keyed by note and model',
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS embeddings(
+          note_title TEXT NOT NULL REFERENCES notes(title) ON DELETE CASCADE ON UPDATE CASCADE,
+          model TEXT NOT NULL,
+          dim INTEGER NOT NULL,
+          format_version INTEGER NOT NULL,
+          content_hash TEXT NOT NULL,
+          scale REAL NOT NULL,
+          offset REAL NOT NULL,
+          codes BLOB NOT NULL,
+          updated TEXT NOT NULL,
+          PRIMARY KEY(note_title, model)
+        );
+        CREATE INDEX IF NOT EXISTS idx_embeddings_model ON embeddings(model, dim);
       `);
     },
   },

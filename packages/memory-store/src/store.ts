@@ -1,4 +1,5 @@
 import type { DatabaseSync as DatabaseSyncType } from 'node:sqlite';
+import { Buffer } from 'node:buffer';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -10,9 +11,27 @@ import {
   sanitizeFilename,
   toMarkdownFile,
 } from './markdown.js';
+import {
+  INT8_OVERHEAD_BYTES,
+  contentHash as hashContent,
+  cosineInt8,
+  quantizeInt8,
+  type Int8Vector,
+} from './vector.js';
 
 export { SCHEMA_VERSION, openDatabaseSync } from './database.js';
 export { sanitizeFilename } from './markdown.js';
+export {
+  INT8_OVERHEAD_BYTES,
+  INT8_VECTOR_VERSION,
+  contentHash,
+  cosineInt8,
+  dequantizeInt8,
+  float32VectorBytes,
+  int8VectorBytes,
+  quantizeInt8,
+} from './vector.js';
+export type { Int8Vector, NumericVector } from './vector.js';
 
 export interface CreateNoteInput {
   title: string;
@@ -62,6 +81,54 @@ export interface GraphResult {
   edges: { from: string; to: string }[];
   orphans: string[];
   hubs: { id: string; degree: number }[];
+}
+
+export interface EmbeddingInput {
+  noteTitle: string;
+  model: string;
+  vector: ArrayLike<number>;
+  /** Hash of the exact text that produced the vector; defaults to the note body. */
+  contentHash?: string;
+}
+
+export interface EmbeddingRecord {
+  noteTitle: string;
+  model: string;
+  dim: number;
+  formatVersion: number;
+  contentHash: string;
+  vector: Int8Vector;
+  updated: string;
+}
+
+export interface EmbeddingHit {
+  noteTitle: string;
+  score: number;
+}
+
+export interface EmbeddingSearchInput {
+  model: string;
+  vector: ArrayLike<number>;
+  limit?: number;
+  minScore?: number;
+}
+
+export interface EmbeddingStats {
+  count: number;
+  bytes: number;
+  models: { model: string; dim: number; count: number; bytes: number }[];
+}
+
+interface EmbeddingRow {
+  note_title: string;
+  model: string;
+  dim: number;
+  format_version: number;
+  content_hash: string;
+  scale: number;
+  offset: number;
+  codes: Uint8Array;
+  updated: string;
 }
 
 export interface ImportReport {
@@ -126,6 +193,35 @@ function sentenceHighlights(body: string, query: string, max = 3): string[] {
     .slice(0, max)
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+function normalizeModel(model: string): string {
+  const value = String(model ?? '').trim();
+  if (!value) throw new Error('embedding model is required');
+  if (value.length > 200) throw new Error('embedding model is too long (max 200 characters)');
+  return value;
+}
+
+function embeddingFromRow(row: EmbeddingRow): EmbeddingRecord {
+  const codes = new Uint8Array(row.codes);
+  if (codes.length !== Number(row.dim)) {
+    throw new Error(`embedding for "${row.note_title}" is corrupt: ${codes.length} codes for dim ${row.dim}`);
+  }
+  return {
+    noteTitle: row.note_title,
+    model: row.model,
+    dim: Number(row.dim),
+    formatVersion: Number(row.format_version),
+    contentHash: row.content_hash,
+    vector: {
+      version: Number(row.format_version),
+      dim: Number(row.dim),
+      scale: Number(row.scale),
+      offset: Number(row.offset),
+      codes,
+    },
+    updated: row.updated,
+  };
 }
 
 /**
@@ -511,6 +607,11 @@ export class MemoryStore {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       this.db.prepare('UPDATE notes SET title = ?, body = ?, updated = ? WHERE title = ?').run(newTitle, body, now, title);
+      if (input.content !== undefined || newTitle !== title) {
+        // Cached vectors are derived from "title body"; a body or title change
+        // makes them stale, so force a re-embed on the next recall.
+        this.db.prepare('DELETE FROM embeddings WHERE note_title = ?').run(newTitle);
+      }
       if (newTitle !== title) {
         // ON UPDATE CASCADE handles tags.from/link.from; to_title is dangling by design — remap manually.
         this.db.prepare('UPDATE links SET to_title = ? WHERE to_title = ?').run(newTitle, title);
@@ -560,6 +661,157 @@ export class MemoryStore {
     }
     this.removeExport(target);
     return { success: true, title: target };
+  }
+
+  /** Insert or replace the int8 embedding for one note/model pair. */
+  upsertEmbedding(input: EmbeddingInput): {
+    success: boolean;
+    noteTitle: string;
+    model: string;
+    dim: number;
+    bytes: number;
+  } {
+    const noteTitle = String(input.noteTitle || '').trim();
+    if (!noteTitle) throw new Error('note title is required');
+    const model = normalizeModel(input.model);
+    const note = this.db.prepare('SELECT body FROM notes WHERE title = ?').get(noteTitle) as
+      | { body: string }
+      | undefined;
+    if (!note) throw new Error(`note not found: ${noteTitle}`);
+    const vector = quantizeInt8(input.vector);
+    const digest = String(input.contentHash || '').trim() || hashContent(note.body);
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO embeddings(
+           note_title, model, dim, format_version, content_hash, scale, offset, codes, updated
+         ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(note_title, model) DO UPDATE SET
+           dim = excluded.dim,
+           format_version = excluded.format_version,
+           content_hash = excluded.content_hash,
+           scale = excluded.scale,
+           offset = excluded.offset,
+           codes = excluded.codes,
+           updated = excluded.updated`
+      )
+      .run(
+        noteTitle,
+        model,
+        vector.dim,
+        vector.version,
+        digest,
+        vector.scale,
+        vector.offset,
+        Buffer.from(vector.codes),
+        now
+      );
+    return {
+      success: true,
+      noteTitle,
+      model,
+      dim: vector.dim,
+      bytes: vector.dim + INT8_OVERHEAD_BYTES,
+    };
+  }
+
+  getEmbedding(noteTitle: string, model: string): EmbeddingRecord | null {
+    const title = String(noteTitle || '').trim();
+    const name = String(model || '').trim();
+    if (!title || !name) return null;
+    const row = this.db
+      .prepare(
+        `SELECT note_title, model, dim, format_version, content_hash, scale, offset, codes, updated
+         FROM embeddings WHERE note_title = ? AND model = ?`
+      )
+      .get(title, normalizeModel(name)) as EmbeddingRow | undefined;
+    return row ? embeddingFromRow(row) : null;
+  }
+
+  /** Batch read used by semantic recall to avoid N+1 queries. */
+  getEmbeddings(noteTitles: string[], model: string): Map<string, EmbeddingRecord> {
+    const name = normalizeModel(model);
+    const titles = [...new Set((noteTitles || []).map((t) => String(t || '').trim()).filter(Boolean))];
+    const out = new Map<string, EmbeddingRecord>();
+    if (titles.length === 0) return out;
+    const placeholders = titles.map(() => '?').join(', ');
+    const rows = this.db
+      .prepare(
+        `SELECT note_title, model, dim, format_version, content_hash, scale, offset, codes, updated
+         FROM embeddings WHERE model = ? AND note_title IN (${placeholders})`
+      )
+      .all(name, ...titles) as unknown as EmbeddingRow[];
+    for (const row of rows) out.set(row.note_title, embeddingFromRow(row));
+    return out;
+  }
+
+  deleteEmbedding(noteTitle: string, model?: string): { removed: number } {
+    const title = String(noteTitle || '').trim();
+    if (!title) return { removed: 0 };
+    const result =
+      model === undefined
+        ? this.db.prepare('DELETE FROM embeddings WHERE note_title = ?').run(title)
+        : this.db
+            .prepare('DELETE FROM embeddings WHERE note_title = ? AND model = ?')
+            .run(title, normalizeModel(model));
+    return { removed: Number(result.changes ?? 0) };
+  }
+
+  /** Exact int8 cosine search. The model and dimension must match. */
+  searchEmbeddings(input: EmbeddingSearchInput): {
+    model: string;
+    dim: number;
+    scanned: number;
+    results: EmbeddingHit[];
+  } {
+    const model = normalizeModel(input.model);
+    const query = quantizeInt8(input.vector);
+    const limit = Math.min(Math.max(input.limit ?? 10, 1), 100);
+    const minScore = Number.isFinite(input.minScore) ? Number(input.minScore) : -1;
+    const rows = this.db
+      .prepare(
+        `SELECT note_title, model, dim, format_version, content_hash, scale, offset, codes, updated
+         FROM embeddings WHERE model = ? AND dim = ?`
+      )
+      .all(model, query.dim) as unknown as EmbeddingRow[];
+    const results = rows
+      .map((row) => ({
+        noteTitle: row.note_title,
+        score: cosineInt8(query, embeddingFromRow(row).vector),
+      }))
+      .filter((hit) => hit.score >= minScore)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit);
+    return { model, dim: query.dim, scanned: rows.length, results };
+  }
+
+  embeddingStats(model?: string): EmbeddingStats {
+    const rows = (
+      model === undefined
+        ? this.db
+            .prepare(
+              `SELECT model, dim, COUNT(*) AS count, COALESCE(SUM(length(codes)), 0) AS bytes
+               FROM embeddings GROUP BY model, dim ORDER BY model, dim`
+            )
+            .all()
+        : this.db
+            .prepare(
+              `SELECT model, dim, COUNT(*) AS count, COALESCE(SUM(length(codes)), 0) AS bytes
+               FROM embeddings WHERE model = ? GROUP BY model, dim ORDER BY model, dim`
+            )
+            .all(normalizeModel(model))
+    ) as unknown as { model: string; dim: number; count: number; bytes: number }[];
+    const models = rows.map((row) => ({
+      model: row.model,
+      dim: Number(row.dim),
+      count: Number(row.count),
+      bytes: Number(row.bytes) + Number(row.count) * INT8_OVERHEAD_BYTES,
+    }));
+    return {
+      count: models.reduce((sum, row) => sum + row.count, 0),
+      bytes: models.reduce((sum, row) => sum + row.bytes, 0),
+      models,
+    };
   }
 
   searchNotes(input: SearchInput): { results: SearchHit[] } {

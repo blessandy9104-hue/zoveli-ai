@@ -197,9 +197,10 @@ const CAPABILITIES: CapabilityDefinition[] = [
     category: 'reasoning',
     subcategory: 'introspection',
     priority: 'medium',
+    tools: ['self_model'],
     prefixes: ['capability_'],
-    provides: ['capability-scan', 'capability-check', 'capability-report'],
-    tags: ['inventory', 'introspection'],
+    provides: ['capability-scan', 'capability-check', 'capability-report', 'self-model'],
+    tags: ['inventory', 'introspection', 'self-model'],
   },
   {
     name: 'diagnostics.health',

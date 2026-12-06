@@ -79,7 +79,7 @@ not touch your real `~/.zoveli` data.
 
 ```text
 product acceptance: PASS (install 812ms, first task 6120ms, total 14820ms)
-runtime 0.1.3 windows-x64; 59 tools; 15/15 capabilities; 21 checks
+runtime 0.1.3 windows-x64; 60 tools; 16/16 capabilities; 21 checks
 report: acceptance-windows-latest.json
 ```
 

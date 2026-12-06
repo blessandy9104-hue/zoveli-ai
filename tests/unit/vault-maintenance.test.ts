@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   MemoryStore,
+  SCHEMA_VERSION,
   openDatabaseSync,
   createBackup,
   verifyBackup,
@@ -35,7 +36,7 @@ describe('vault safety (schema, backup, restore, migration)', () => {
     const db = join(base, 'memory.db');
     const vault = join(base, 'vault');
     const store = new MemoryStore(db, vault);
-    expect(store.schemaVersion()).toBe(1);
+    expect(store.schemaVersion()).toBe(SCHEMA_VERSION);
     store.createNote({ title: 'Alpha', content: 'hello', tags: ['t'] });
     const integrity = store.checkIntegrity();
     expect(integrity.ok).toBe(true);
@@ -100,7 +101,7 @@ describe('vault safety (schema, backup, restore, migration)', () => {
     raw.close();
 
     const store = new MemoryStore(db, join(base, 'vault'), { importVault: false });
-    expect(store.schemaVersion()).toBe(1);
+    expect(store.schemaVersion()).toBe(SCHEMA_VERSION);
     const note = store.readNote('Legacy note');
     expect(note.body).toBe('kept through the upgrade');
     expect(note.tags).toContain('old');
@@ -206,7 +207,7 @@ describe('vault safety (schema, backup, restore, migration)', () => {
 
     const db = join(base, 'new', 'memory.db');
     const first = migrateVault({ dbPath: db, vaultPath: vault });
-    expect(first.schemaVersion).toBe(1);
+    expect(first.schemaVersion).toBe(SCHEMA_VERSION);
     expect(first.imported).toBe(2);
     expect(first.failed).toEqual([]);
 

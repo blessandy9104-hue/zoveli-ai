@@ -52,6 +52,14 @@ Tools are the agent-facing API. Full JSON schemas live in each plugin's `src/ind
 - `capability_list {category?, status?}`
 - `capability_adapt {task, preferences?}`
 - `capability_report {format?, includeRecommendations?}`
+- `self_model {format?}` (`json` or `markdown`) → read-only functional
+  self-model assembled from live services: runtime, mounted tools, capability
+  groups, memory and embedding counts, math verification counters, persona,
+  and bounded efficiency samples. Missing services produce `null` sections,
+  withheld math stays withheld, and the report states explicitly that Zoveli is
+  software, not a person. It is not a consciousness test. The same snapshot is
+  available to plugins through the `self-model` service (`build()` and
+  `render()`).
 
 ## Code / project
 

@@ -1,4 +1,10 @@
-import { getStore } from '@zoveli/memory-store';
+import {
+  contentHash,
+  cosineInt8,
+  getStore,
+  quantizeInt8,
+  type Int8Vector,
+} from '@zoveli/memory-store';
 import { recordRecall } from './intelligence.js';
 import { domainMemoryTag, type MathDomain } from './domains.js';
 
@@ -22,6 +28,11 @@ function embedBaseUrl(): string {
 
 function embedModel(): string {
   return process.env.ZOVELI_EMBED_MODEL || 'nomic-embed-text';
+}
+
+/** Set ZOVELI_EMBED_INDEX=0 to bypass the int8 cache and use the legacy path. */
+function embedIndexEnabled(): boolean {
+  return process.env.ZOVELI_EMBED_INDEX !== '0';
 }
 
 /** Cosine similarity in [-1, 1]; 0 for degenerate inputs. */
@@ -86,6 +97,65 @@ async function embedTexts(texts: string[], timeoutMs = 15000): Promise<number[][
 }
 
 /**
+ * Cached int8 path: embed the query once, reuse unchanged document vectors,
+ * and embed only misses. Returns null when the embedder is unavailable so the
+ * caller can fall back to the legacy float path.
+ */
+async function recallFromIndex(
+  query: string,
+  pool: { title: string; content: string }[],
+  limit: number
+): Promise<SemanticResult | null> {
+  const model = embedModel();
+  const store = getStore();
+  const texts = pool.map((p) => `${p.title} ${p.content}`);
+  const hashes = texts.map((text) => contentHash(text));
+
+  const queryVectors = await embedTexts([query]);
+  if (!queryVectors) return null;
+  const queryVector = quantizeInt8(queryVectors[0]);
+
+  const cached = store.getEmbeddings(pool.map((p) => p.title), model);
+  const docVectors: (Int8Vector | null)[] = pool.map((p, i) => {
+    const hit = cached.get(p.title);
+    if (!hit || hit.contentHash !== hashes[i] || hit.dim !== queryVector.dim) return null;
+    return hit.vector;
+  });
+
+  const missing = docVectors
+    .map((vector, index) => (vector ? -1 : index))
+    .filter((index) => index >= 0);
+  if (missing.length > 0) {
+    const embedded = await embedTexts(missing.map((index) => texts[index]));
+    if (!embedded) return null;
+    for (let j = 0; j < missing.length; j += 1) {
+      const index = missing[j];
+      const vector = quantizeInt8(embedded[j]);
+      docVectors[index] = vector;
+      store.upsertEmbedding({
+        noteTitle: pool[index].title,
+        model,
+        vector: embedded[j],
+        contentHash: hashes[index],
+      });
+    }
+  }
+
+  return {
+    mode: 'vector',
+    model,
+    results: pool
+      .map((p, i) => ({
+        title: p.title,
+        preview: p.content.slice(0, 300),
+        score: cosineInt8(queryVector, docVectors[i] as Int8Vector),
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit),
+  };
+}
+
+/**
  * Semantic recall over proof memory. Prefilters by keyword over the domain
  * namespace, then ranks by embedding cosine when an embedding model is
  * reachable (`ollama pull nomic-embed-text` or `ZOVELI_EMBED_MODEL`), else
@@ -110,6 +180,16 @@ export async function recallSemantic(
     return { mode: 'keyword', model: null, results: [] };
   }
   if (pool.length === 0) return { mode: 'keyword', model: null, results: [] };
+
+  if (embedIndexEnabled()) {
+    try {
+      const indexed = await recallFromIndex(query, pool, limit);
+      if (indexed) return indexed;
+    } catch {
+      // Fall through to the legacy in-memory path; cache failures must never
+      // turn semantic recall into an error.
+    }
+  }
 
   const vecs = await embedTexts([query, ...pool.map((p) => `${p.title} ${p.content}`)]);
   if (vecs) {

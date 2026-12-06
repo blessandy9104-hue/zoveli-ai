@@ -79,6 +79,37 @@ describe('CapabilityScanner', () => {
     expect(await empty.scanAll({ forceRefresh: true })).toEqual([]);
   });
 
+  it('discovers self-model introspection only when self_model is mounted', async () => {
+    const withTool = new CapabilityScanner(
+      createMockContext({
+        get: (key: string) =>
+          key === 'tool-inventory' ? { list: () => ['self_model'] } : undefined,
+      })
+    );
+    const capabilities = await withTool.scanAll({ forceRefresh: true });
+    const introspection = capabilities.find(
+      (capability) => capability.name === 'capability.introspection'
+    );
+
+    expect(introspection).toBeTruthy();
+    expect(introspection?.requires.map((requirement) => requirement.name)).toContain(
+      'self_model'
+    );
+    expect(introspection?.provides).toContain('self-model');
+
+    const withoutTool = new CapabilityScanner(
+      createMockContext({
+        get: (key: string) =>
+          key === 'tool-inventory' ? { list: () => ['mathcore_compute'] } : undefined,
+      })
+    );
+    expect(
+      (await withoutTool.scanAll({ forceRefresh: true })).map(
+        (capability) => capability.name
+      )
+    ).not.toContain('capability.introspection');
+  });
+
   it('should cache capabilities', async () => {
     await scanner.scanAll({ deep: false });
     const cached = scanner.getCachedCapabilities();

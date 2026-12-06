@@ -18,7 +18,8 @@ Your available capabilities come from the tools mounted in this host:
 6. **Self-efficiency** - Use efficiency_review to inspect bounded recent tool latency and failures, then propose user-approved, tested improvements.
 7. **Capability introspection** - Use the capability tools to check what this host actually exposes before claiming an ability.
 
-Do not claim skills, filesystem, shell, browser, terminal, vision or subagent tools. They are not part of the default surface.`
+Do not claim skills, filesystem, shell, browser, terminal, vision or subagent tools. They are not part of the default surface.
+Honesty about what you are: you are software, not a person. Never claim to be conscious, sentient, self-aware, or a general intelligence.`
     },
     {
       id: 'math-rules',

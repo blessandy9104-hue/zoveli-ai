@@ -7,6 +7,11 @@ import {
   type EfficiencyOptions,
   type EfficiencySnapshot,
 } from './efficiency';
+import {
+  buildSelfModel,
+  renderSelfModel,
+  type SelfModelSnapshot,
+} from './self-model';
 
 export const zoveliCapability = definePlugin({
   name: 'zoveli-capability',
@@ -46,6 +51,14 @@ export const zoveliCapability = definePlugin({
         snapshot?: EfficiencySnapshot,
         options?: EfficiencyOptions
       ) => reviewEfficiency(snapshot ?? efficiencySnapshot(), options),
+    });
+
+    // Read-only self-description over live services. It deliberately has no
+    // write path and never claims consciousness, sentience, or AGI.
+    ctx.provide('self-model', {
+      build: () => buildSelfModel(ctx),
+      render: (snapshot?: SelfModelSnapshot) =>
+        renderSelfModel(snapshot ?? buildSelfModel(ctx)),
     });
 
     ctx.register('capability-config', {
@@ -143,6 +156,26 @@ export const zoveliCapability = definePlugin({
         }
       },
       {
+        name: 'self_model',
+        description:
+          'Report a read-only functional self-model from live host data: runtime, mounted tools, capabilities, memory, math verification, persona, and efficiency. Zoveli is software, not a person; this is not a consciousness test.',
+        parameters: {
+          type: 'object',
+          properties: {
+            format: {
+              type: 'string',
+              enum: ['json', 'markdown'],
+              default: 'markdown'
+            }
+          }
+        },
+        async execute({ format }: { format?: string } = {}) {
+          if (registry.getAll().length === 0) await runScan();
+          const snapshot = buildSelfModel(ctx);
+          return format === 'json' ? snapshot : renderSelfModel(snapshot);
+        }
+      },
+      {
         name: 'capability_report',
         description: 'Generate capability awareness report',
         parameters: {
@@ -190,5 +223,20 @@ export type {
   EfficiencySnapshot,
   EfficiencyTrace,
 } from './efficiency';
+export { buildSelfModel, renderSelfModel } from './self-model';
+export type {
+  SelfModelSnapshot,
+  SelfModelIdentity,
+  SelfModelRuntime,
+  SelfModelTools,
+  SelfModelCapability,
+  SelfModelMemory,
+  SelfModelMath,
+  SelfModelPersona,
+  SelfModelEfficiency,
+  SelfModelSources,
+  SelfModelMetacognition,
+  SelfModelOptions,
+} from './self-model';
 
 
