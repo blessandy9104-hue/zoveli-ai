@@ -26,6 +26,7 @@ export interface ChatConfig {
 }
 
 export const DEFAULT_OLLAMA_MODEL = 'qwen3:4b';
+export const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434';
 
 interface ProviderDef {
   id: string;
@@ -45,10 +46,16 @@ const PROVIDERS: ProviderDef[] = [
 
 export const CHAT_PROVIDER_ENV_KEYS: readonly string[] = PROVIDERS.map((p) => p.envKey);
 
-/** Provider ids accepted by `ZOVELI_PROVIDER` (plus Ollama, which is probed). */
+/**
+ * Provider ids accepted by `ZOVELI_PROVIDER`. `ollama` and `local` are both
+ * keyless local servers; they are probed at startup instead of resolved from
+ * an API key. `local` is the generic OpenAI-compatible route for llama.cpp,
+ * LM Studio, vLLM, and similar servers.
+ */
 export const CHAT_PROVIDER_IDS: readonly string[] = [
   'custom',
   'ollama',
+  'local',
   ...PROVIDERS.map((p) => p.id),
 ];
 
@@ -78,16 +85,17 @@ function configFor(
  * 2. `ZOVELI_API_KEY` is the generic OpenAI-compatible key.
  * 3. The first provider key present wins.
  *
- * `ZOVELI_PROVIDER=ollama` returns null so `resolveChatConfig()` probes the
- * local server. `ZOVELI_MODEL` overrides the model for every provider;
- * `ZOVELI_OLLAMA_MODEL` is the Ollama-only fallback.
+ * `ZOVELI_PROVIDER=ollama` and `ZOVELI_PROVIDER=local` return null so
+ * `resolveChatConfig()` probes the local server. `ZOVELI_MODEL` overrides the
+ * model for every provider; `ZOVELI_OLLAMA_MODEL` and `ZOVELI_LOCAL_MODEL` are
+ * provider-specific fallbacks.
  */
 export function chatConfigFromEnv(): ChatConfig | null {
   const overrideBase = process.env.ZOVELI_API_BASE || '';
   const overrideModel = process.env.ZOVELI_MODEL || '';
   const requested = (process.env.ZOVELI_PROVIDER || '').trim().toLowerCase();
 
-  if (requested === 'ollama') return null;
+  if (requested === 'ollama' || requested === 'local') return null;
 
   if (requested === 'custom') {
     const genericKey = process.env.ZOVELI_API_KEY || '';
@@ -140,57 +148,269 @@ export function chatConfigFromEnv(): ChatConfig | null {
 }
 
 export function ollamaBaseUrl(): string {
-  return trimTrailingSlashes(process.env.ZOVELI_OLLAMA_URL || 'http://localhost:11434');
+  return trimTrailingSlashes(process.env.ZOVELI_OLLAMA_URL || DEFAULT_OLLAMA_BASE_URL);
+}
+
+/**
+ * Normalize a generic local endpoint. A bare origin gets `/v1`, matching the
+ * OpenAI-compatible servers Zoveli targets; an explicit path is preserved.
+ */
+export function normalizeLocalBaseUrl(raw: string): string {
+  let base = trimTrailingSlashes(stripCompletionsSuffix(raw.trim()));
+  if (!base) return '';
+  try {
+    const parsed = new URL(base);
+    if (!parsed.pathname || parsed.pathname === '/') {
+      parsed.pathname = '/v1';
+      base = trimTrailingSlashes(parsed.toString());
+    }
+  } catch {
+    // Leave malformed values intact; the probe reports the connection error.
+  }
+  return base;
+}
+
+export function localBaseUrl(): string {
+  return normalizeLocalBaseUrl(process.env.ZOVELI_LOCAL_URL || '');
 }
 
 export function configuredOllamaModel(): string {
   return process.env.ZOVELI_MODEL || process.env.ZOVELI_OLLAMA_MODEL || '';
 }
 
-const NON_CHAT_MODEL = /(?:^|[-_/])(?:embed|embedding|bge|e5|minilm|whisper)(?:[-_/]|$)/i;
+export function configuredLocalModel(): string {
+  return process.env.ZOVELI_MODEL || process.env.ZOVELI_LOCAL_MODEL || '';
+}
 
-function ollamaModelFromTags(payload: unknown, preferred: string, explicit: boolean): string | null {
+/** Local API keys are optional; most local servers accept any non-empty key. */
+export function localApiKey(): string {
+  return (process.env.ZOVELI_LOCAL_API_KEY || '').trim() || 'local';
+}
+
+const NON_CHAT_MODEL = /(?:^|[-_/])(?:embed|embedding|bge|e5|minilm|whisper|rerank)(?:[-_/]|$)/i;
+
+type LocalProviderId = 'ollama' | 'local';
+
+export interface LocalModelStatus {
+  provider: LocalProviderId;
+  baseUrl: string;
+  pinned: boolean;
+  ready: boolean;
+  model: string | null;
+  models: string[];
+  elapsedMs: number;
+  error?: string;
+}
+
+function requestedProvider(): string {
+  return (process.env.ZOVELI_PROVIDER || '').trim().toLowerCase();
+}
+
+/** Which local server `zoveli local` should inspect. */
+export function localProviderId(): LocalProviderId {
+  const requested = requestedProvider();
+  if (requested === 'ollama' || requested === 'local') return requested;
+  return localBaseUrl() ? 'local' : 'ollama';
+}
+
+function modelNamesFromOllama(payload: unknown): string[] {
   const models = (payload as { models?: unknown } | null)?.models;
-  if (!Array.isArray(models)) return preferred;
-  const names = models.map((entry) => {
-    const model = entry as { name?: unknown; model?: unknown } | null;
-    if (typeof model?.name === 'string' && model.name) return model.name;
-    if (typeof model?.model === 'string' && model.model) return model.model;
-    return '';
-  }).filter(Boolean);
-  if (names.length === 0) return null;
-  const exact = names.find((name) => name.toLowerCase() === preferred.toLowerCase());
-  if (exact) return exact;
-  if (explicit) return null;
-  return names.find((name) => !NON_CHAT_MODEL.test(name)) ?? null;
+  if (!Array.isArray(models)) return [];
+  return models
+    .map((entry) => {
+      const model = entry as { name?: unknown; model?: unknown } | null;
+      if (typeof model?.name === 'string' && model.name) return model.name;
+      if (typeof model?.model === 'string' && model.model) return model.model;
+      return '';
+    })
+    .filter(Boolean);
+}
+
+function modelNamesFromOpenAI(payload: unknown): string[] {
+  const data = (payload as { data?: unknown } | null)?.data;
+  if (!Array.isArray(data)) return [];
+  return data
+    .map((entry) => {
+      const model = entry as { id?: unknown } | null;
+      return typeof model?.id === 'string' ? model.id : '';
+    })
+    .filter(Boolean);
+}
+
+interface ModelFetch {
+  models: string[];
+  error?: string;
+  retryable: boolean;
+}
+
+function describeFetchError(error: unknown): string {
+  if (error instanceof Error) {
+    if (error.name === 'TimeoutError' || error.name === 'AbortError') return 'timed out';
+    const cause = (error as { cause?: { message?: unknown } }).cause;
+    if (cause && typeof cause.message === 'string' && cause.message) return cause.message;
+    return error.message;
+  }
+  return String(error);
+}
+
+async function fetchModels(
+  provider: LocalProviderId,
+  baseUrl: string,
+  timeoutMs: number
+): Promise<ModelFetch> {
+  const isOllama = provider === 'ollama';
+  const headers: Record<string, string> = {};
+  if (!isOllama) headers.Authorization = `Bearer ${localApiKey()}`;
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}${isOllama ? '/api/tags' : '/models'}`, {
+      headers,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (error) {
+    return { models: [], error: describeFetchError(error), retryable: true };
+  }
+  if (!res.ok) {
+    const authHint =
+      !isOllama && (res.status === 401 || res.status === 403)
+        ? '; set ZOVELI_LOCAL_API_KEY if this server requires a key'
+        : '';
+    return {
+      models: [],
+      error: `${provider} model list returned HTTP ${res.status}${authHint}`,
+      retryable: res.status >= 500,
+    };
+  }
+  let payload: unknown;
+  try {
+    payload = await res.json();
+  } catch {
+    return { models: [], error: `${provider} model list returned invalid JSON`, retryable: false };
+  }
+  return {
+    models: isOllama ? modelNamesFromOllama(payload) : modelNamesFromOpenAI(payload),
+    retryable: false,
+  };
+}
+
+function chooseLocalModel(
+  models: string[],
+  preferred: string,
+  provider: LocalProviderId
+): { model: string | null; error?: string } {
+  if (preferred) {
+    const exact = models.find((name) => name.toLowerCase() === preferred.toLowerCase());
+    if (exact) return { model: exact };
+    const available = models.filter((name) => !NON_CHAT_MODEL.test(name));
+    return {
+      model: null,
+      error:
+        `${provider} model "${preferred}" is not available` +
+        (available.length > 0 ? `; available: ${available.slice(0, 6).join(', ')}` : ''),
+    };
+  }
+  const chatModel = models.find((name) => !NON_CHAT_MODEL.test(name));
+  if (chatModel) return { model: chatModel };
+  return {
+    model: null,
+    error:
+      models.length === 0
+        ? `${provider} is reachable but exposed no models`
+        : `${provider} is reachable but has no chat models (only embedding/utility models)`,
+  };
+}
+
+async function probeProviderStatus(
+  provider: LocalProviderId,
+  timeoutMs: number,
+  retries: number
+): Promise<LocalModelStatus> {
+  const baseUrl = provider === 'ollama' ? ollamaBaseUrl() : localBaseUrl();
+  const pinned =
+    requestedProvider() === provider ||
+    (provider === 'local' && !requestedProvider() && Boolean(localBaseUrl()));
+  const startedAt = Date.now();
+  if (!baseUrl) {
+    return {
+      provider,
+      baseUrl: '',
+      pinned,
+      ready: false,
+      model: null,
+      models: [],
+      elapsedMs: Date.now() - startedAt,
+      error: 'ZOVELI_LOCAL_URL is not set',
+    };
+  }
+  const preferred = provider === 'ollama' ? configuredOllamaModel() : configuredLocalModel();
+  let last: ModelFetch = { models: [], retryable: false };
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    last = await fetchModels(provider, baseUrl, timeoutMs);
+    if (!last.retryable || attempt === retries) break;
+  }
+  const chosen = chooseLocalModel(last.models, preferred, provider);
+  const error = last.error ?? chosen.error;
+  return {
+    provider,
+    baseUrl,
+    pinned,
+    ready: chosen.model !== null,
+    model: chosen.model,
+    models: last.models,
+    elapsedMs: Date.now() - startedAt,
+    ...(error ? { error } : {}),
+  };
+}
+
+/**
+ * Inspect the local model server selected by `ZOVELI_PROVIDER=ollama|local`,
+ * or by `ZOVELI_LOCAL_URL` when no local provider is pinned. Defaults to
+ * Ollama when no explicit local endpoint is configured.
+ */
+export async function localModelStatus(timeoutMs = 2000): Promise<LocalModelStatus> {
+  return probeProviderStatus(localProviderId(), timeoutMs, 0);
 }
 
 export async function probeOllama(timeoutMs = 2000, retries = 1): Promise<ChatConfig | null> {
-  const base = ollamaBaseUrl();
-  const explicit = configuredOllamaModel();
-  const preferred = explicit || DEFAULT_OLLAMA_MODEL;
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      const res = await fetch(`${base}/api/tags`, { signal: AbortSignal.timeout(timeoutMs) });
-      if (!res.ok) return null;
-      const payload = await res.json().catch(() => null);
-      const model = ollamaModelFromTags(payload, preferred, !!explicit);
-      if (!model) return null;
-      return { apiKey: 'ollama', baseUrl: `${base}/v1`, model, provider: 'ollama', maxSteps: 10 };
-    } catch {
-      if (attempt === retries) return null;
-    }
-  }
-  return null;
+  const status = await probeProviderStatus('ollama', timeoutMs, retries);
+  if (!status.ready || !status.model) return null;
+  return {
+    apiKey: 'ollama',
+    baseUrl: `${status.baseUrl}/v1`,
+    model: status.model,
+    provider: 'ollama',
+    maxSteps: 10,
+  };
+}
+
+/**
+ * Probe a generic OpenAI-compatible local server. Unlike `custom`, this route
+ * needs no API key, discovers the model from `/v1/models`, and is selected by
+ * `ZOVELI_PROVIDER=local` or by setting `ZOVELI_LOCAL_URL`.
+ */
+export async function probeLocalOpenAI(timeoutMs = 2000, retries = 1): Promise<ChatConfig | null> {
+  const status = await probeProviderStatus('local', timeoutMs, retries);
+  if (!status.ready || !status.model) return null;
+  return {
+    apiKey: localApiKey(),
+    baseUrl: status.baseUrl,
+    model: status.model,
+    provider: 'local',
+    maxSteps: 10,
+  };
 }
 
 export async function resolveChatConfig(): Promise<ChatConfig | null> {
   const cfg = chatConfigFromEnv();
   if (cfg) return cfg;
+  const requested = requestedProvider();
   // An explicit provider pin is a promise to the user: do not silently probe
-  // Ollama when the pinned provider has no key (only `ollama` should probe).
-  const requested = (process.env.ZOVELI_PROVIDER || '').trim().toLowerCase();
-  if (requested && requested !== 'ollama') return null;
+  // another local server when the pinned provider has no key or endpoint.
+  if (requested === 'ollama') return probeOllama();
+  if (requested === 'local') return probeLocalOpenAI();
+  if (requested) return null;
+  // An explicit local URL beats the implicit Ollama default.
+  if (localBaseUrl()) return probeLocalOpenAI();
   return probeOllama();
 }
 
@@ -246,7 +466,7 @@ function timeoutError(baseUrl: string, timeoutMs: number): Error {
 }
 
 export function isLocalProvider(cfg: Pick<ChatConfig, 'provider' | 'baseUrl'>): boolean {
-  if (cfg.provider === 'ollama') return true;
+  if (cfg.provider === 'ollama' || cfg.provider === 'local') return true;
   return /localhost|127\.0\.0\.1|\[::1\]/.test(cfg.baseUrl || '');
 }
 
@@ -301,11 +521,24 @@ async function postOpenAiTurn(
       messages,
       tools: tools.length > 0 ? tools : undefined,
       temperature,
-      ...(smallLocalModel ? { max_tokens: 128, think: false } : {}),
+      ...(smallLocalModel
+        ? {
+            max_tokens: 128,
+            // Ollama accepts `think`; generic local servers may reject it.
+            ...(cfg.provider === 'ollama' ? { think: false } : {}),
+          }
+        : {}),
     }),
   });
   if (!res.ok) {
     const body = await res.text().catch(() => '');
+    if (res.status === 404 && cfg.provider === 'local') {
+      throw new Error(
+        `chat API error 404: model '${cfg.model}' or the endpoint is not available at ` +
+          `${cfg.baseUrl}. Check ZOVELI_LOCAL_MODEL and that the server exposes ` +
+          `/v1/chat/completions. Server said: ${body.slice(0, 200)}`
+      );
+    }
     if (res.status === 404 && /localhost:11434|127\.0\.0\.1:11434|ollama/i.test(cfg.baseUrl)) {
       throw new Error(
         `chat API error 404: model '${cfg.model}' is not pulled into your local Ollama. ` +
@@ -331,7 +564,7 @@ export async function chat(
 ): Promise<ChatMessage[]> {
   const allTools = host.tools();
   const smallLocalModel =
-    cfg.provider === 'ollama' && /(?:0\.8b|1b|1\.5b|2b|3b)(?:[-_:]|$)/i.test(cfg.model);
+    isLocalProvider(cfg) && /(?:0\.8b|1b|1\.5b|2b|3b)(?:[-_:]|$)/i.test(cfg.model);
   const tools = (smallLocalModel
     ? allTools.filter((tool) => SMALL_LOCAL_TOOL_NAMES.has(tool.name))
     : allTools

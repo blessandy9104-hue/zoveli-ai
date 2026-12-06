@@ -46,6 +46,12 @@ export const ENV_REGISTRY: EnvSpec[] = [
     description: 'universal API key for any OpenAI-compatible endpoint (highest precedence)',
   },
   {
+    name: 'ZOVELI_LOCAL_API_KEY',
+    group: 'Chat',
+    kind: 'secret',
+    description: 'optional key for a local OpenAI-compatible server (default: no auth)',
+  },
+  {
     name: 'OPENAI_API_KEY',
     group: 'Chat',
     kind: 'secret',
@@ -92,15 +98,15 @@ export const ENV_REGISTRY: EnvSpec[] = [
     name: 'ZOVELI_PROVIDER',
     group: 'Chat',
     kind: 'enum',
-    values: ['custom', 'ollama', 'openai', 'anthropic', 'deepseek', 'openrouter', 'groq', 'together'],
+    values: ['custom', 'ollama', 'local', 'openai', 'anthropic', 'deepseek', 'openrouter', 'groq', 'together'],
     description: 'pin one chat provider instead of using the first key present',
-    default: 'first configured key, else local Ollama',
+    default: 'first configured key, else local Ollama or ZOVELI_LOCAL_URL',
   },
   {
     name: 'ZOVELI_MODEL',
     group: 'Chat',
     kind: 'string',
-    description: 'model name override for cloud or Ollama',
+    description: 'model name override for cloud or local providers',
     default: 'provider default (qwen3:4b for Ollama)',
   },
   {
@@ -126,6 +132,21 @@ export const ENV_REGISTRY: EnvSpec[] = [
     kind: 'string',
     description: 'Ollama-only model; ZOVELI_MODEL wins when both are set',
     default: 'qwen3:4b',
+  },
+  {
+    name: 'ZOVELI_LOCAL_URL',
+    group: 'Chat',
+    kind: 'url',
+    description:
+      'generic local OpenAI-compatible server (llama.cpp, LM Studio, vLLM); a bare origin gets /v1',
+    default: 'unset; Ollama is probed instead',
+  },
+  {
+    name: 'ZOVELI_LOCAL_MODEL',
+    group: 'Chat',
+    kind: 'string',
+    description: 'local-server model; ZOVELI_MODEL wins when both are set',
+    default: 'first chat model exposed by the server',
   },
   {
     name: 'ZOVELI_TEMPERATURE',

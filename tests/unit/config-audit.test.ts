@@ -46,7 +46,11 @@ describe('config audit: registry integrity', () => {
     const chatSecretKeys = ENV_REGISTRY.filter((s) => s.group === 'Chat' && s.kind === 'secret').map(
       (s) => s.name
     );
-    expect(chatSecretKeys).toEqual(['ZOVELI_API_KEY', ...CHAT_PROVIDER_ENV_KEYS]);
+    expect(chatSecretKeys).toEqual([
+      'ZOVELI_API_KEY',
+      'ZOVELI_LOCAL_API_KEY',
+      ...CHAT_PROVIDER_ENV_KEYS,
+    ]);
     expect(OBSOLETE_ENV.length).toBeGreaterThan(0);
   });
 });
@@ -186,6 +190,12 @@ describe('config audit: environment drift', () => {
     expect(issueFor(baseOnly, 'env ZOVELI_API_BASE')?.detail).toMatch(/ignored/);
     const none = auditEnv({});
     expect(issueFor(none, 'env chat provider')?.level).toBe('info');
+    const local = auditEnv({ ZOVELI_LOCAL_URL: 'http://127.0.0.1:1234' });
+    expect(issueFor(local, 'env chat provider')?.detail).toContain('ZOVELI_LOCAL_URL');
+    const pinnedLocal = auditEnv({ ZOVELI_PROVIDER: 'local' });
+    expect(issueFor(pinnedLocal, 'env chat provider')?.detail).toContain('local OpenAI-compatible');
+    const pinnedCloud = auditEnv({ ZOVELI_PROVIDER: 'openai' });
+    expect(issueFor(pinnedCloud, 'env chat provider')?.detail).toContain('chat stays off');
   });
 
   it('counts recognized variables in the report', () => {

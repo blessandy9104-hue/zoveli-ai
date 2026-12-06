@@ -28,7 +28,7 @@ Website: **https://blessandy9104-hue.github.io/zoveli-ai/** · Trust & Transpare
 | Your data | **Stays on your machine**, never trained on                                            |
 | Offline   | **Yes for local tools** — 59 default tools; web research needs network                 |
 | Math      | **Verified or withheld** (+ hash-chained audit certificate)                            |
-| Models    | Free local Ollama (0.8B → 70B) or your own cloud key                                   |
+| Models    | Free local Ollama (0.8B → 70B) or any local OpenAI-compatible server, or your own cloud key |
 | Lock-in   | None — swap models or run fully offline                                                |
 | Login     | Optional passwordless email code; off by default, enable with `ZOVELI_AUTH_REQUIRED=1` |
 
@@ -280,8 +280,8 @@ docker compose up --build
 ```
 
 The Compose path keeps the vault and audit log in the `zoveli-data` volume.
-Cloud keys, `ZOVELI_PROVIDER`, and `ZOVELI_OLLAMA_MODEL` are passed through from
-the environment; see [compose.yaml](compose.yaml). The Docker chat stack lives in
+Cloud keys, `ZOVELI_PROVIDER`, and the `ZOVELI_OLLAMA_*` / `ZOVELI_LOCAL_*`
+settings are passed through from the environment; see [compose.yaml](compose.yaml). The Docker chat stack lives in
 [docker/docker-compose.yml](docker/docker-compose.yml); its optional `postgres`
 and `monitoring` profiles require `POSTGRES_PASSWORD` and
 `GRAFANA_ADMIN_PASSWORD` respectively.
@@ -307,6 +307,11 @@ override and wins when both are set. Small models automatically get a reduced
 tool list so they stay responsive. Full presets and hardware notes:
 [docs/guides/models.md](docs/guides/models.md).
 
+Already running **llama.cpp, LM Studio, vLLM, or another OpenAI-compatible local
+server**? Set `ZOVELI_LOCAL_URL` (a bare origin gets `/v1`), optionally
+`ZOVELI_LOCAL_MODEL` and `ZOVELI_LOCAL_API_KEY`, then start Zoveli.
+`zoveli local` reports the resolved endpoint and model before you chat.
+
 ## Optional Cloud Brain
 
 Any OpenAI-compatible key works, and Anthropic uses its native Messages API:
@@ -324,9 +329,10 @@ ZOVELI_PROVIDER=anthropic ANTHROPIC_API_KEY=sk-ant-... pnpm start
 ZOVELI_PROVIDER=groq ZOVELI_MODEL=llama-3.3-70b-versatile pnpm start
 ```
 
-Supported providers: `custom`, `ollama`, `openai`, `anthropic`, `deepseek`,
-`openrouter`, `groq`, `together`. An unknown value fails at startup instead of
-silently using another key.
+Supported providers: `custom`, `ollama`, `local`, `openai`, `anthropic`,
+`deepseek`, `openrouter`, `groq`, `together`. An unknown value fails at startup
+instead of silently using another key. `ZOVELI_PROVIDER=ollama` or `local`
+forces a local server.
 
 **Cloud Brain changes the chat model, not the trust boundary.** Verified math still
 runs in local `mathcore`; the audit log, memory database, and local tools stay on
@@ -393,7 +399,9 @@ pnpm perf:check
 ```
 
 `doctor` checks the local toolchain, importable mathcore, resolved `mathcore-mcp`
-binary, and Ollama. Ollama is optional for local tools and verified math.
+binary, and the local chat endpoint (Ollama by default, or `ZOVELI_LOCAL_URL`).
+Chat is optional for local tools and verified math; `zoveli local` checks the
+local model without running the full doctor.
 
 From a source checkout, run the recovery drill directly with
 `node apps/cli/dist/cli.js recovery-check`; the `zoveli recovery-check`

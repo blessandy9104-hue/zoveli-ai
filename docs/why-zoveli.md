@@ -14,7 +14,7 @@
 | Offline | **Yes for local tools** — 59 default tools; web research needs network |
 | Your data | **Never leaves home**; SQLite store you own (+ Markdown mirror); **never trained on** |
 | Math answers | **Verified or withheld** (mathcore: independent methods must agree + sealed certificate; governed specialists memorize proofs) |
-| Model lock-in | None — any API key, any compatible base (incl. local Ollama), or tools-only |
+| Model lock-in | None — any API key, any compatible base (incl. local Ollama or llama.cpp/LM Studio/vLLM), or tools-only |
 | Memory | SQLite store you own (+ Markdown mirror), wiki-links, knowledge graph |
 | Login | Passwordless email OTP, any inbox incl. @proton.me — the only password you'll ever need is your email account's |
 

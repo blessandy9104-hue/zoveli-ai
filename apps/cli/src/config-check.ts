@@ -1,5 +1,5 @@
 import { configAuditReport } from '@zoveli/config-audit';
-import { chatConfigFromEnv } from '@zoveli/host/chat';
+import { resolveChatConfig } from '@zoveli/host/chat';
 import { resolveMathcoreCommand } from '@zoveli/math-intelligence';
 import { exportEnabled, resolveDbPath, resolveVaultPath } from '@zoveli/memory-store';
 import { parseFlags, type FlagDefinition } from './flags.js';
@@ -50,7 +50,7 @@ export async function runConfigCheck(argv: string[]): Promise<number> {
     const dbPath = flags.db ?? resolveDbPath();
     const report = configAuditReport({ env: process.env, dbPath });
 
-    const chat = chatConfigFromEnv();
+    const chat = await resolveChatConfig();
     const effective = {
       chat: chat
         ? { provider: chat.provider ?? 'custom', model: chat.model, baseUrl: redactUrl(chat.baseUrl) }
@@ -85,7 +85,7 @@ export async function runConfigCheck(argv: string[]): Promise<number> {
         `chat: ${
           effective.chat
             ? `${effective.chat.provider} (model=${effective.chat.model}, base=${effective.chat.baseUrl})`
-            : 'none — tools-only unless local Ollama answers'
+            : 'none - tools-only; no key or local model server answered'
         }`
       );
       console.log(

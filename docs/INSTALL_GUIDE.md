@@ -150,8 +150,10 @@ Provider keys and runtime settings are read from the current environment (for
 example `OPENAI_API_KEY`, `ZOVELI_PROVIDER`, `ZOVELI_MODEL`,
 `ZOVELI_API_TOKEN`) and passed to the container without being written to disk
 or printed by the installer. Local Ollama is reached through
-`host.docker.internal`. Because the UI is bound to loopback, use an SSH tunnel
-for remote access rather than exposing the port.
+`host.docker.internal`; another OpenAI-compatible local server needs
+`ZOVELI_LOCAL_URL` (and optionally `ZOVELI_LOCAL_MODEL`) passed the same way.
+Because the UI is bound to loopback, use an SSH tunnel for remote access rather
+than exposing the port.
 
 **Docker platform status:** the multi-arch image is built natively for amd64
 and arm64 in CI, and the Docker acceptance test covers install, health,

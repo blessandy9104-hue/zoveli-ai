@@ -10,6 +10,7 @@ import {
 } from '@zoveli/diagnostics';
 import { resolveDbPath } from '@zoveli/memory-store';
 import { parseFlags, type FlagDefinition } from './flags.js';
+import { localHealthCheck } from './local.js';
 
 interface ParsedFlags {
   json: boolean;
@@ -56,6 +57,7 @@ export async function runHealth(argv: string[]): Promise<number> {
       runtimeCheck(),
       config.env,
       config.vault,
+      await localHealthCheck(flags.offline),
       mathcorePoolCheck(mathcore.status()),
     ];
     if (!flags.offline) checks.push(await mathcoreProbeCheck());

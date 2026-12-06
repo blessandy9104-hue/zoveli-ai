@@ -17,6 +17,7 @@ for direct runtime installs. Run `zoveli` (Linux/macOS) or `zoveli.cmd`
 zoveli doctor            # install/runtime/PATH, config, vault and mathcore
 zoveli doctor --json     # machine-readable report
 zoveli doctor --offline  # skip the live mathcore handshake
+zoveli local             # which local chat server/model would be used
 ```
 
 Source checkout:
@@ -88,15 +89,25 @@ to algebra/calculus/statistics/logic/units/discrete specialists.
 
 ## Chat models (your preference, zero cost possible)
 
-Resolution order: `ZOVELI_PROVIDER` if pinned → `ZOVELI_API_KEY` (custom
-OpenAI-compatible endpoint) → the first provider key present → free local
-Ollama → tools-only offline.
+Resolution order: `ZOVELI_PROVIDER` if pinned (a cloud provider needs its key;
+`ollama` or `local` probes that server), then `ZOVELI_API_KEY` (custom
+OpenAI-compatible endpoint), then the first provider key present, then an
+explicit `ZOVELI_LOCAL_URL`, then the implicit local Ollama probe, then
+tools-only offline.
 
 ```bash
 # Option A — free and local, no keys, no cost:
 # 1. Install from https://ollama.com, then:
 ollama pull qwen3:4b
 pnpm start   # auto-detects Ollama, chat just works
+
+# Already running llama.cpp, LM Studio, vLLM, or another OpenAI-compatible
+# local server? Point Zoveli at it (bare origins get /v1):
+ZOVELI_LOCAL_URL=http://127.0.0.1:1234 pnpm start
+ZOVELI_PROVIDER=local ZOVELI_LOCAL_MODEL=my-model pnpm start
+
+# Which local endpoint/model would be used?
+zoveli local
 
 # Pick a larger local model:
 ZOVELI_OLLAMA_MODEL=qwen3:8b pnpm start
@@ -113,12 +124,14 @@ ZOVELI_PROVIDER=anthropic ANTHROPIC_API_KEY=sk-ant-... pnpm start
 ZOVELI_PROVIDER=groq ZOVELI_MODEL=llama-3.3-70b-versatile pnpm start
 ```
 
-Accepted `ZOVELI_PROVIDER` values are `custom`, `ollama`, `openai`,
+Accepted `ZOVELI_PROVIDER` values are `custom`, `ollama`, `local`, `openai`,
 `anthropic`, `deepseek`, `openrouter`, `groq`, and `together`. Unknown values
 fail at startup instead of silently choosing another key;
-`ZOVELI_PROVIDER=ollama` forces the local server. `ZOVELI_MODEL` overrides the
-model for any provider and wins over `ZOVELI_OLLAMA_MODEL`.
-`ZOVELI_MAX_TOKENS` sets the Anthropic reply budget (256–8192, default 4096).
+`ZOVELI_PROVIDER=ollama` or `local` forces a local server. `ZOVELI_MODEL`
+overrides the model for any provider and wins over `ZOVELI_OLLAMA_MODEL` and
+`ZOVELI_LOCAL_MODEL`. `ZOVELI_LOCAL_API_KEY` is an optional bearer token for a
+generic local server. `ZOVELI_MAX_TOKENS` sets the Anthropic reply budget
+(256–8192, default 4096).
 The OpenAI-compatible transport retries transient failures, opens a short
 circuit breaker after repeated failures, and checks provider health before
 routing, so an unreachable endpoint fails with one clear error instead of a
@@ -137,6 +150,9 @@ docker compose -f docker/docker-compose.yml --profile cli up --build
 
 `ZOVELI_OLLAMA_URL` overrides the Ollama address (default
 `http://localhost:11434`; Docker Compose sets it to `http://ollama:11434`).
+`ZOVELI_LOCAL_URL`, `ZOVELI_LOCAL_MODEL`, and `ZOVELI_LOCAL_API_KEY` pass through
+to the container for a non-Ollama local server; use an address the container can
+reach (`host.docker.internal` on Docker Desktop).
 Ollama uses CPU by default; uncomment the `deploy` block in
 `docker/docker-compose.yml` for NVIDIA GPU acceleration. Vault, sessions and
 audit data live in the `zoveli-data` volume; `docker compose down` keeps it and
@@ -305,13 +321,14 @@ pnpm health:check -- --json   # machine-readable report for scripts
 pnpm health:check -- --offline  # skip the live mathcore spawn
 ```
 
-Aggregates runtime facts, environment drift, vault schema, the mathcore MCP
-pool and (unless `--offline`) a live `tools/list` handshake that proves the
-whole MCP path (the first spawn can take a few seconds while Python imports
-its math stack). Missing mathcore degrades verified math but the app still runs,
-so it is reported as `degraded` (not blocking); config/vault integrity failures
-exit 1. Inside the REPL, `/health` includes capability status and `/trace`
-shows recent tool calls with durations and redacted errors
+Aggregates runtime facts, environment drift, vault schema, local chat model
+readiness, the mathcore MCP pool and (unless `--offline`) a live `tools/list`
+handshake that proves the whole MCP path (the first spawn can take a few seconds
+while Python imports its math stack). Missing mathcore degrades verified math but
+the app still runs, so it is reported as `degraded` (not blocking); config/vault
+integrity failures exit 1. A missing local model is informational unless a local
+provider or `ZOVELI_LOCAL_URL` is configured. Inside the REPL, `/health` includes capability status and
+`/trace` shows recent tool calls with durations and redacted errors
 (`ZOVELI_TRACE=1` mirrors the trace to stderr). The tool is also available to
 chat as `health_report`.
 
@@ -354,7 +371,8 @@ prints CLI/mount/tool-call metrics and enforces regression budgets.
 `ZOVELI_PLUGINS`, `ZOVELI_DISABLE_PLUGINS`,
 `ZOVELI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`,
 `GROQ_API_KEY`, `TOGETHER_API_KEY`, `ZOVELI_API_BASE`, `ZOVELI_PROVIDER`, `ZOVELI_MODEL`, `ZOVELI_MODEL_PARAMS`, `ZOVELI_MAX_TOKENS`,
-`ZOVELI_OLLAMA_URL`, `ZOVELI_OLLAMA_MODEL`, `ZOVELI_TRACE`, `ZOVELI_TRACE_LOG`,
+`ZOVELI_OLLAMA_URL`, `ZOVELI_OLLAMA_MODEL`, `ZOVELI_LOCAL_URL`,
+`ZOVELI_LOCAL_MODEL`, `ZOVELI_LOCAL_API_KEY`, `ZOVELI_TRACE`, `ZOVELI_TRACE_LOG`,
 `ZOVELI_TRACE_LOG_MAX_BYTES`, `ZOVELI_TRACE_LOG_KEEP`, `ZOVELI_CHAT_TIMEOUT_MS`.
 `ZOVELI_PERSONA` pins a persona (friend, tutor, engineer, coach);
 `ZOVELI_TEMPERATURE` sets chat sampling (default 0.7, clamped 0–2);
@@ -362,7 +380,8 @@ prints CLI/mount/tool-call metrics and enforces regression budgets.
 clamped 1000–600000); timeouts fail once, without a second wait.
 `ZOVELI_MEMORY_BRIEF=0` disables the private memory brief in chat, and
 `ZOVELI_MEMORY_TO_CLOUD=1` explicitly allows it for cloud providers
-(local providers only by default).
+(local providers only by default). `zoveli local` reports the endpoint and model
+that would be used and exits 1 when no local chat model is ready.
 
 `pnpm config:check` validates this whole list and flags unknown or obsolete
 variables — the old telemetry vars (`TELEMETRY_ENABLED`, `OTLP_ENDPOINT`,

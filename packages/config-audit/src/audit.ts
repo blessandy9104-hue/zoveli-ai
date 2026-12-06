@@ -282,12 +282,26 @@ export function auditEnv(
     });
   }
   if (activeProviderKeys.length === 0) {
-    issues.push({
-      level: 'info',
-      name: 'env chat provider',
-      detail: 'no chat API key set — the free local Ollama server is probed at start-up',
-      fix: 'optional: set any provider API key, or install Ollama (https://ollama.com)',
-    });
+    const requested = (env.ZOVELI_PROVIDER || '').trim().toLowerCase();
+    let detail: string;
+    let fix: string;
+    if (requested === 'local') {
+      detail = 'no chat API key set — the local OpenAI-compatible server is probed at start-up';
+      fix = 'optional: set ZOVELI_LOCAL_URL and ZOVELI_LOCAL_MODEL, then verify with: zoveli local';
+    } else if (requested === 'ollama') {
+      detail = 'no chat API key set — Ollama is probed at start-up';
+      fix = 'optional: install Ollama (https://ollama.com) and run: ollama pull qwen3:4b';
+    } else if (requested) {
+      detail = `ZOVELI_PROVIDER=${requested} is pinned but its API key is missing — chat stays off`;
+      fix = `set the ${requested} API key, or unset ZOVELI_PROVIDER to allow local detection`;
+    } else if (hasValue(env.ZOVELI_LOCAL_URL)) {
+      detail = 'no chat API key set — the local server in ZOVELI_LOCAL_URL is probed at start-up';
+      fix = 'optional: start the server and verify with: zoveli local';
+    } else {
+      detail = 'no chat API key set — the free local Ollama server is probed at start-up';
+      fix = 'optional: set any provider API key, or install Ollama (https://ollama.com)';
+    }
+    issues.push({ level: 'info', name: 'env chat provider', detail, fix });
   }
 
   for (const name of Object.keys(env)) {

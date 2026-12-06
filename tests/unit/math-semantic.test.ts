@@ -1,4 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   cosine,
   keywordScore,
@@ -8,7 +11,15 @@ import { memorizeVerified, resetMathStatsForTests } from '../../packages/math-in
 import { resetStoreForTests } from '../../packages/memory-store/src/store';
 
 describe('semantic recall over proof memory', () => {
+  let vaultDir: string;
+  let savedVaultPath: string | undefined;
+
+  // MemoryStore imports Markdown from ZOVELI_VAULT_PATH, so this test owns an
+  // empty vault. It must not inherit a developer's real knowledge-vault/.
   beforeEach(() => {
+    savedVaultPath = process.env.ZOVELI_VAULT_PATH;
+    vaultDir = mkdtempSync(join(tmpdir(), 'zoveli-semantic-vault-'));
+    process.env.ZOVELI_VAULT_PATH = vaultDir;
     process.env.ZOVELI_MEMORY_DB = ':memory:';
     process.env.ZOVELI_MEMORY_EXPORT = '0';
     process.env.ZOVELI_MATH_MEMORIZE = '1';
@@ -26,6 +37,9 @@ describe('semantic recall over proof memory', () => {
     delete process.env.ZOVELI_MEMORY_DB;
     delete process.env.ZOVELI_MEMORY_EXPORT;
     delete process.env.ZOVELI_MATH_MEMORIZE;
+    if (savedVaultPath === undefined) delete process.env.ZOVELI_VAULT_PATH;
+    else process.env.ZOVELI_VAULT_PATH = savedVaultPath;
+    rmSync(vaultDir, { recursive: true, force: true });
   });
 
   it('cosine is 1 for identical vectors, 0 for orthogonal/degenerate', () => {

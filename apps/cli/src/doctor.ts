@@ -14,6 +14,7 @@ import {
 import { mathcore, mathcoreCommandAvailable, resolveMathcoreCommand } from '@zoveli/math-intelligence';
 import { resolveDbPath } from '@zoveli/memory-store';
 import { parseFlags, type FlagDefinition } from './flags.js';
+import { localHealthCheck } from './local.js';
 
 interface ParsedFlags {
   json: boolean;
@@ -257,6 +258,7 @@ export async function runDoctor(argv: string[]): Promise<number> {
       installCheck(runtime),
       config.env,
       config.vault,
+      await localHealthCheck(flags.offline),
       mathcorePoolCheck(mathcore.status()),
       mathcoreCommandCheck(),
       await mathcoreCheck(flags.offline, commandAvailable),

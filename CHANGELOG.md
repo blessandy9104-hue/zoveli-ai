@@ -23,6 +23,15 @@ the new section **before** running `pnpm release:check --release`.
 - Add `docs/PRIVACY.md`, a standalone privacy statement covering local storage,
   opt-in network flows (cloud models, web research, updater, SMTP login codes,
   remote MCP), retention, and deletion. The README and trust page link to it.
+- Add a first-class `local` chat provider for generic OpenAI-compatible local
+  servers such as llama.cpp, LM Studio, and vLLM. It needs no cloud key, probes
+  `/v1/models`, skips embedding/rerank models, and takes an optional
+  `ZOVELI_LOCAL_API_KEY`. `ZOVELI_LOCAL_URL` selects it (a bare origin gets
+  `/v1`), `ZOVELI_LOCAL_MODEL` pins the model, and `ZOVELI_PROVIDER=local`
+  forces it. An explicit local URL beats the implicit Ollama probe.
+  `zoveli local [--json]` reports readiness, endpoint, and model;
+  `zoveli health`, `zoveli doctor`, and `config-check` include the resolved
+  local model.
 
 ### Changed
 

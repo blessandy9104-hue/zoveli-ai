@@ -11,6 +11,7 @@ Usage:
   zoveli config-check [--json]    validate environment configuration
   zoveli doctor [--json]          installation and dependency diagnostics
   zoveli health [--offline]       runtime/config/vault/MCP health rollup
+  zoveli local [--json]           check the local chat model server
   zoveli plugins [--json]         list plugin inventory and mount status
   zoveli eval [--json]            run trust benchmarks and publish the score
   zoveli update [--check]         check for and install the latest release
@@ -53,6 +54,11 @@ async function main() {
   if (argv[0] === 'health') {
     const { runHealth } = await import('./health.js');
     process.exitCode = await runHealth(argv.slice(1));
+    return;
+  }
+  if (argv[0] === 'local') {
+    const { runLocal } = await import('./local.js');
+    process.exitCode = await runLocal(argv.slice(1));
     return;
   }
   if (argv[0] === 'plugins') {

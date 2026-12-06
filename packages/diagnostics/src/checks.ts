@@ -216,6 +216,69 @@ export async function mathcoreProbeCheck(
   };
 }
 
+export interface ChatModelProbe {
+  ready: boolean;
+  provider?: string;
+  baseUrl?: string;
+  model?: string | null;
+  elapsedMs?: number;
+  error?: string;
+}
+
+/**
+ * Turn a local-model probe into a health row. Chat is optional, so an
+ * unconfigured server is `info`; an explicitly selected local server that is
+ * unavailable becomes a warning.
+ */
+export function chatModelCheck(
+  probe: ChatModelProbe | null,
+  options: { pinned?: boolean; offline?: boolean } = {}
+): HealthCheck {
+  const id = 'chat-model';
+  const title = 'Chat model (local)';
+  if (options.offline) {
+    return {
+      id,
+      title,
+      level: 'info',
+      summary: 'live local-model probe skipped (--offline)',
+    };
+  }
+  if (probe?.ready && probe.model) {
+    return {
+      id,
+      title,
+      level: 'ok',
+      summary: `${probe.provider ?? 'local'} model ${probe.model} is ready`,
+      details: [
+        ...(probe.baseUrl ? [`endpoint: ${probe.baseUrl}`] : []),
+        ...(typeof probe.elapsedMs === 'number' ? [`probe: ${probe.elapsedMs}ms`] : []),
+      ],
+    };
+  }
+  const detail = probe?.error ?? 'no local model server answered';
+  const fix =
+    probe?.provider === 'ollama'
+      ? 'install Ollama (https://ollama.com) and run: ollama pull qwen3:4b, or set ZOVELI_LOCAL_URL for llama.cpp, LM Studio, vLLM, or another OpenAI-compatible server'
+      : 'start the local server and check ZOVELI_LOCAL_URL and ZOVELI_LOCAL_MODEL';
+  if (options.pinned) {
+    return {
+      id,
+      title,
+      level: 'warn',
+      summary: `pinned ${probe?.provider ?? 'local'} chat is unavailable`,
+      details: [`error: ${detail}`, `fix: ${fix}`],
+    };
+  }
+  return {
+    id,
+    title,
+    level: 'info',
+    summary: 'no local chat model detected',
+    details: [`error: ${detail}`, 'local tools and verified math still work', `fix: ${fix}`],
+  };
+}
+
 export function capabilityCheck(summary: CapabilitySummary | null): HealthCheck {
   if (!summary) {
     return {

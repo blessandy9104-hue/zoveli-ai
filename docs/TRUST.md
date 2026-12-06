@@ -36,7 +36,7 @@ sandboxing.
 | -------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
 | Chat with a cloud provider | Prompt, conversation history, tool results needed for the turn | The provider you configured                                       |
 | Web research tool          | Requested URL/query and redirect-validated page requests       | Target websites; unsafe private/reserved destinations are blocked |
-| Local Ollama chat          | Nothing                                                        | Stays on your machine                                             |
+| Local model chat (Ollama, llama.cpp, LM Studio, vLLM) | Nothing; the prompt stays with your configured endpoint | Your machine, or the local endpoint you set in `ZOVELI_LOCAL_URL` |
 | Verified math              | Nothing                                                        | Local `mathcore` process                                          |
 | Local tools                | Nothing                                                        | Your machine                                                      |
 | Email login code (opt-in)  | Recipient address and one-time code                            | The SMTP server in `ZOVELI_SMTP_URL`; local console when unset     |
@@ -226,9 +226,9 @@ always keeps the newest valid pre-upgrade backup. See
 ## Reproducible trust checks
 
 ```bash
-pnpm run doctor          # toolchain, mathcore import, resolved MCP binary, Ollama
+pnpm run doctor          # toolchain, mathcore import, resolved MCP binary, local chat
 pnpm config:check        # unknown/obsolete env vars and ignored values
-pnpm health:check        # config, vault, MCP pool, capabilities
+pnpm health:check        # config, vault, local chat, MCP pool, capabilities
 zoveli eval              # GSM8K-mini, HumanEval-mini, and trusted claims
 zoveli update --check    # verify the update path without changing the install
 pnpm run release:check   # release metadata and artifact validation
@@ -237,8 +237,9 @@ pnpm test                # unit and integration suites
 
 ## Limits and honest caveats
 
-- A cloud provider sees the chat content you send. Use local Ollama if that is
-  not acceptable.
+- A cloud provider sees the chat content you send. Use a local model server
+  (Ollama, llama.cpp, LM Studio, vLLM, or another OpenAI-compatible endpoint) if
+  that is not acceptable.
 - Web research makes network requests to the sites you name.
 - The audit chain detects edits; it is not a remote notarization service.
 - The `code` verifier checks syntax only — not behavior, security, or intent.

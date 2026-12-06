@@ -146,14 +146,17 @@ None of these need an account, API key, or network connection.
 
 ## 5. Enable chat (optional)
 
-Resolution order is: `ZOVELI_PROVIDER` if pinned, then `ZOVELI_API_KEY`
-(custom OpenAI-compatible endpoint), then the first provider key present, then
-a free local Ollama server, then tools-only offline mode. Zoveli prefers
-`qwen3:4b` when it is installed and otherwise uses another installed chat
-model; set `ZOVELI_OLLAMA_MODEL` to pin a local model (or `ZOVELI_MODEL` to
-override any provider). If the pinned model is not installed, or Ollama has no
-chat models, the banner and desktop setup panel keep chat off and print the
-exact pull command instead of failing on the first message.
+Resolution order: `ZOVELI_PROVIDER` if pinned (a cloud provider needs its key;
+`ollama` or `local` probes that server), then `ZOVELI_API_KEY` (custom
+OpenAI-compatible endpoint), then the first provider key present, then an
+explicit `ZOVELI_LOCAL_URL`, then a free local Ollama server, then tools-only
+offline mode. Zoveli prefers `qwen3:4b` when it is installed and otherwise uses
+another installed chat model; set `ZOVELI_OLLAMA_MODEL` to pin an Ollama model
+(or `ZOVELI_MODEL` to override any provider). If the pinned model is not
+installed, or Ollama has no chat models, the banner and desktop setup panel keep
+chat off and print the exact pull command instead of failing on the first
+message. Run `zoveli local` to see which local endpoint and model would be
+used.
 
 **Free and local (recommended):**
 
@@ -162,6 +165,19 @@ exact pull command instead of failing on the first message.
    [models.md](models.md), such as `qwen3:8b`).
 3. Restart Zoveli (`pnpm start`). The banner should say
    `Local Ollama detected`.
+
+**Already running llama.cpp, LM Studio, vLLM, or another local OpenAI-compatible
+server?** Point Zoveli at it instead of Ollama:
+
+```bash
+ZOVELI_LOCAL_URL=http://127.0.0.1:1234 pnpm start   # /v1 is added automatically
+ZOVELI_PROVIDER=local ZOVELI_LOCAL_MODEL=my-model pnpm start
+zoveli local                                         # readiness, endpoint, model
+```
+
+`ZOVELI_LOCAL_API_KEY` is optional for servers that require a bearer token.
+An explicit `ZOVELI_LOCAL_URL` is preferred over the implicit Ollama probe. See
+[models.md](models.md#other-openai-compatible-local-servers) for details.
 
 **Any OpenAI-compatible key, or native Anthropic:**
 
@@ -205,8 +221,10 @@ as JSON for scripts. Install missing pieces, then restart the app.
 | Symptom | Fix |
 | --- | --- |
 | `mathcore-mcp not found` | Activate the venv and run `python -m pip install -e ./mathcore`, or set `MATHCORE_MCP_COMMAND`; verify with `pnpm run doctor` |
-| `No chat model found` | Install Ollama and `ollama pull qwen3:4b`, or set an API key; local tools still work |
+| `No chat model found` | Install Ollama and `ollama pull qwen3:4b`, set `ZOVELI_LOCAL_URL`, or set an API key; local tools still work |
 | `Requested Ollama model ... is not available` | Run the printed `ollama pull <model>`, or unset `ZOVELI_MODEL` to use another installed model |
+| `zoveli local` says `not ready` | Start the local server, pull the model, and check `ZOVELI_LOCAL_URL` / `ZOVELI_LOCAL_MODEL`; run `zoveli local --json` for the probe error |
+| Local server returns HTTP 401/403 | Set `ZOVELI_LOCAL_API_KEY` to the token the server expects |
 | Ollama answers but chat errors | Pull the model named in the banner (`ollama pull qwen3:4b`) |
 | Chat hangs | Check the endpoint / run `ollama serve`; raise `ZOVELI_CHAT_TIMEOUT_MS` for slow first tokens |
 | Config seems ignored | `pnpm config:check` flags typos, bad values, and vault drift |

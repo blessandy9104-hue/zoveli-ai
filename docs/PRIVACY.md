@@ -14,8 +14,8 @@ _Last updated: 2026-12-05._
 
 - **No telemetry.** The application does not send usage analytics, crash
   reports, advertising identifiers, or background pings.
-- **Local by default.** Chat can run against local Ollama with no network
-  access.
+- **Local by default.** Chat can run against local Ollama or another local
+  OpenAI-compatible server with no cloud provider involved.
 - **Network access is opt-in and feature-specific.** Cloud models, web
   research, update checks, email login codes, and remote MCP each have their own
   switch. Nothing else leaves your machine.
@@ -52,6 +52,7 @@ opt-in or user-initiated.
 | Action | Data sent | Destination |
 | --- | --- | --- |
 | Chat with a cloud model (opt-in) | The prompt, conversation history, and tool results needed for the turn | The model provider whose key you configured |
+| Local model chat (Ollama, llama.cpp, LM Studio, vLLM) | The prompt and conversation history | The endpoint you configured (`ZOVELI_OLLAMA_URL`, loopback by default, or `ZOVELI_LOCAL_URL`, whatever host you set) |
 | Web research tool | The requested URL or query and redirect-validated page requests | The target websites; private/reserved destinations are blocked |
 | Email login code (opt-in via `ZOVELI_SMTP_URL`) | The recipient email address and the one-time login code | The SMTP server you configured (for example Proton Bridge on `127.0.0.1`); if unset, the code is printed to the local console and no email is sent |
 | Update check or install (`zoveli update`) | A request for the latest release; your IP address and standard HTTP headers are visible to GitHub | `api.github.com` and GitHub release hosts over HTTPS; the archive is verified against its published SHA-256 |
@@ -59,9 +60,9 @@ opt-in or user-initiated.
 | Local MCP / stdio bridge | Nothing | Stays in the local process or loopback desktop server |
 
 Cloud providers and SMTP operators apply their own retention and training
-policies to what you send them; Zoveli cannot override those policies. If you
-do not want a provider to see chat text, use local Ollama. If you do not want
-email sent, leave `ZOVELI_SMTP_URL` unset.
+policies to what you send them; Zoveli cannot override those policies. If you do
+not want a provider to see chat text, use a local model server. If you do not
+want email sent, leave `ZOVELI_SMTP_URL` unset.
 
 The memory brief is included in cloud chat only when you set
 `ZOVELI_MEMORY_TO_CLOUD=1`. The math audit log, SQLite database, and Markdown
