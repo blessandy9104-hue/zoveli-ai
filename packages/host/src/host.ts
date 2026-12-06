@@ -30,6 +30,20 @@ export interface ToolCallStats {
 
 const MAX_TRACE_ENTRIES = 200;
 
+function redactErrorMessage(error: unknown): string {
+  try {
+    const raw =
+      error === undefined
+        ? 'unknown error (undefined thrown)'
+        : error instanceof Error
+          ? error.message
+          : String(error);
+    return redactSecrets(raw);
+  } catch {
+    return '[unavailable error text]';
+  }
+}
+
 export interface HostOptions {
   /** Inject a sink for tests; `undefined` reads ZOVELI_TRACE_LOG from env. */
   eventLog?: StructuredLogSink | null;
@@ -199,21 +213,28 @@ export class ZoveliHost {
   }
 
   async runTool(name: string, args: any = {}): Promise<unknown> {
-    // Guard enforcement: deny destructive shell commands before dispatch.
-    // No guard plugin mounted → allow (back-compat for minimal profiles).
-    const policies = this.registrations.get('guard-policies');
-    if (policies && policies.length > 0) {
-      const verdict = checkToolCall(name, args, defaultPolicy(policies[0]));
-      if (!verdict.allowed) throw new Error(verdict.message);
-    }
-    const t = this.getTool(name);
     const startedAt = Date.now();
+    let tool: HostTool | undefined;
     try {
-      const result = await t.execute(args);
-      this.recordToolCall(t, Date.now() - startedAt);
+      // Guard enforcement: deny destructive shell commands before dispatch.
+      // No guard plugin mounted → allow (back-compat for minimal profiles).
+      const policies = this.registrations.get('guard-policies');
+      if (policies && policies.length > 0) {
+        const verdict = checkToolCall(name, args, defaultPolicy(policies[0]));
+        if (!verdict.allowed) throw new Error(verdict.message);
+      }
+      tool = this.getTool(name);
+      const result = await tool.execute(args);
+      this.recordToolCall(tool, Date.now() - startedAt);
       return result;
     } catch (e) {
-      this.recordToolCall(t, Date.now() - startedAt, e);
+      // Rejected and unknown calls are evidence too. They carry no tool
+      // registration, so attribute the synthetic trace entry to the host.
+      const target = tool ?? {
+        name: typeof name === 'string' && name.length > 0 ? name : 'invalid-tool-name',
+        plugin: 'host',
+      };
+      this.recordToolCall(target, Date.now() - startedAt, true, e);
       throw e;
     }
   }
@@ -234,39 +255,63 @@ export class ZoveliHost {
     return this.eventLog?.stats() ?? null;
   }
 
-  private recordToolCall(tool: HostTool, durationMs: number, error?: unknown): void {
-    this.callCount += 1;
-    this.totalMs += durationMs;
-    const message =
-      error === undefined
-        ? undefined
-        : redactSecrets(error instanceof Error ? error.message : String(error));
-    if (message !== undefined) {
-      this.failureCount += 1;
-      this.lastError = message;
+  private recordToolCall(
+    tool: Pick<HostTool, 'name' | 'plugin'>,
+    durationMs: number,
+    failed = false,
+    error?: unknown
+  ): void {
+    const message = failed ? redactErrorMessage(error) : undefined;
+    let entry: ToolCallTrace;
+    try {
+      this.callCount += 1;
+      this.totalMs += durationMs;
+      if (message !== undefined) {
+        this.failureCount += 1;
+        this.lastError = message;
+      }
+      entry = {
+        at: new Date().toISOString(),
+        tool: tool.name,
+        registration: tool.plugin,
+        durationMs,
+        ok: message === undefined,
+      };
+      if (message !== undefined) entry.error = message;
+      this.trace.push(entry);
+      if (this.trace.length > MAX_TRACE_ENTRIES) this.trace.shift();
+    } catch (e) {
+      // Telemetry must never change the outcome of the tool call itself.
+      this.reportInternalError('tool trace update failed', e);
+      return;
     }
-    const entry: ToolCallTrace = {
-      at: new Date().toISOString(),
-      tool: tool.name,
-      registration: tool.plugin,
-      durationMs,
-      ok: message === undefined,
-    };
-    if (message !== undefined) entry.error = message;
-    this.trace.push(entry);
-    if (this.trace.length > MAX_TRACE_ENTRIES) this.trace.shift();
     const event = { schema: 'zoveli.tool_call.v1', seq: this.callCount, ...entry };
-    this.eventLog?.write(event);
+    try {
+      this.eventLog?.write(event);
+    } catch (e) {
+      this.reportInternalError('structured log write failed', e);
+    }
     try {
       this.ctx.emit?.('tool/call', event);
     } catch (e) {
       // A listener must never break a tool call; surface it redacted instead.
-      const message = redactSecrets(e instanceof Error ? e.message : String(e));
-      console.error(`[zoveli] tool/call listener failed: ${message}`);
+      this.reportInternalError('tool/call listener failed', e);
     }
-    if (process.env.ZOVELI_TRACE === '1') {
-      const outcome = message === undefined ? 'ok' : `error: ${message}`;
-      console.error(`[trace] ${tool.name} ${outcome} ${durationMs}ms`);
+    try {
+      if (process.env.ZOVELI_TRACE === '1') {
+        const outcome = message === undefined ? 'ok' : `error: ${message}`;
+        console.error(`[trace] ${tool.name} ${outcome} ${durationMs}ms`);
+      }
+    } catch {
+      // Debug logging is best-effort too.
+    }
+  }
+
+  private reportInternalError(context: string, error: unknown): void {
+    try {
+      console.error(`[zoveli] ${context}: ${redactErrorMessage(error)}`);
+    } catch {
+      // Logging is best-effort; never let it escape into dispatch.
     }
   }
 }

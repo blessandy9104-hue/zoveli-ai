@@ -43,7 +43,7 @@ Tools are the agent-facing API. Full JSON schemas live in each plugin's `src/ind
 
 ## Self-efficiency
 
-- `efficiency_review {slowMs?, minCalls?}` reviews the bounded in-memory trace of recent tool calls and returns advisory findings (average latency, failure count/rate, and a safe next step). It never edits code or settings, never includes error text, and never enables persistent telemetry. Applying a suggestion requires user approval and tests.
+- `efficiency_review {slowMs?, minCalls?}` reviews the bounded in-memory trace of recent tool calls and returns advisory findings (average latency, failure count/rate, and a safe next step). `status` is `unavailable` when no usable trace service exists, `insufficient-evidence` when the trace has no valid samples, `attention` when the sample or host failure counter shows a problem, and `healthy` only when valid samples contain no sampled failures or findings. The result also reports `traceAvailable`, `persistence: "in-memory"`, `sampledCalls`, `sampledFailures`, `totalCalls`, `totalFailures`, `sampleCoverage` (0–1), and a bounded-evidence `message`. It never edits code or settings, never includes error text, and never enables persistent telemetry. Applying a suggestion requires user approval and tests.
 
 ## Capability awareness
 

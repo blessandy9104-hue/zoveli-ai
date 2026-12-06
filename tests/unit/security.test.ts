@@ -69,10 +69,20 @@ describe('guard policy as code', () => {
 });
 
 describe('host guard enforcement', () => {
-  it('blocks destructive shell_exec when guard is mounted', async () => {
+  it('blocks destructive shell_exec when guard is mounted and traces the denial', async () => {
     const host = new ZoveliHost();
     host.mount([zoveliGuard as any, shellPlugin() as any]);
     await expect(host.runTool('shell_exec', { command: 'rm -rf /tmp/x' })).rejects.toThrow('blocked by guard');
+
+    const stats = host.toolStats();
+    expect(stats.calls).toBe(1);
+    expect(stats.failures).toBe(1);
+    expect(stats.recent[0]).toMatchObject({
+      tool: 'shell_exec',
+      registration: 'host',
+      ok: false,
+    });
+    expect(stats.recent[0].error).toContain('blocked by guard');
   });
 
   it('guard_set_policy switches enforcement live', async () => {

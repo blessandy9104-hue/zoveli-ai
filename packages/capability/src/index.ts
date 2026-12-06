@@ -28,15 +28,16 @@ export const zoveliCapability = definePlugin({
       for (const cap of caps) registry.register(cap);
       return caps;
     };
-    // The host owns the bounded in-memory tool trace. Falling back to an empty
-    // snapshot keeps the tool usable in minimal profiles without inventing data.
-    const efficiencySnapshot = (): EfficiencySnapshot =>
-      ctx.get?.('host-efficiency')?.snapshot?.() ?? {
-        calls: 0,
-        failures: 0,
-        totalMs: 0,
-        recent: [],
-      };
+    // The host owns the bounded in-memory tool trace. A missing or broken
+    // service returns null so the review reports `unavailable` instead of
+    // pretending it observed zero calls.
+    const efficiencySnapshot = (): EfficiencySnapshot | null => {
+      try {
+        return ctx.get?.('host-efficiency')?.snapshot?.() ?? null;
+      } catch {
+        return null;
+      }
+    };
 
     ctx.provide('capability', {
       scanner,
@@ -75,7 +76,7 @@ export const zoveliCapability = definePlugin({
     ctx.register('capability-tools', [
       {
         name: 'efficiency_review',
-        description: 'Review bounded recent tool-call latency and failures, then return advisory, user-approved optimization suggestions. Never edits code or settings and never enables persistent telemetry.',
+        description: 'Review bounded in-memory tool-call latency and failures, returning status unavailable, insufficient-evidence, healthy, or attention, plus advisory, user-approved optimization suggestions. Never edits code or settings and never enables persistent telemetry.',
         parameters: {
           type: 'object',
           properties: {

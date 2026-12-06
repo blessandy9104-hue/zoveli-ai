@@ -20,13 +20,26 @@ export interface EfficiencyFinding {
   suggestion: string;
 }
 
+export type EfficiencyStatus =
+  | 'unavailable'
+  | 'insufficient-evidence'
+  | 'healthy'
+  | 'attention';
+
 export interface EfficiencyReview {
   scope: 'recent-tool-calls';
+  status: EfficiencyStatus;
+  traceAvailable: boolean;
+  persistence: 'in-memory';
   sampledCalls: number;
+  sampledFailures: number;
   totalCalls: number;
   totalFailures: number;
+  /** Fraction (0–1) of recorded calls represented by valid samples. */
+  sampleCoverage: number;
   averageMs: number;
   findings: EfficiencyFinding[];
+  message: string;
   automaticChanges: false;
 }
 
@@ -41,12 +54,25 @@ function finiteOr(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
+function countLabel(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+function coverageLabel(sampledCalls: number, totalCalls: number): string {
+  const percent = totalCalls > 0 ? Math.round((sampledCalls / totalCalls) * 100) : 0;
+  return `Samples cover ${sampledCalls} of ${totalCalls} recorded calls (${percent}%).`;
+}
+
 /**
  * Turn bounded host telemetry into evidence-based, non-mutating advice.
  *
  * The review never includes error text, never mutates the snapshot, and never
  * applies a change. It exists so the assistant can notice repeated slow or
  * failing work and propose a user-approved, tested improvement.
+ *
+ * A missing trace, an empty trace and a trace with a failure are never reported
+ * as healthy. The result stays explicit about what the bounded sample can and
+ * cannot support.
  */
 export function reviewEfficiency(
   snapshot: EfficiencySnapshot | null | undefined,
@@ -54,8 +80,9 @@ export function reviewEfficiency(
 ): EfficiencyReview {
   const slowMs = Math.max(1, finiteOr(options.slowMs, 100));
   const minCalls = Math.max(1, Math.floor(finiteOr(options.minCalls, 3)));
-  const traces = Array.isArray(snapshot?.recent)
-    ? snapshot.recent.filter(
+  const traceAvailable = Boolean(snapshot && Array.isArray(snapshot.recent));
+  const traces = traceAvailable
+    ? (snapshot as EfficiencySnapshot).recent.filter(
         (entry) =>
           typeof entry?.tool === 'string' &&
           entry.tool.length > 0 &&
@@ -103,22 +130,103 @@ export function reviewEfficiency(
   );
 
   const sampledMs = traces.reduce((sum, trace) => sum + trace.durationMs, 0);
+  const sampledCalls = traces.length;
+  const sampledFailures = traces.filter((trace) => !trace.ok).length;
   const totalCalls = Math.max(
-    0,
-    Math.floor(finiteOr(snapshot?.calls, traces.length))
+    sampledCalls,
+    Math.floor(finiteOr(snapshot?.calls, sampledCalls))
   );
-  return {
-    scope: 'recent-tool-calls',
-    sampledCalls: traces.length,
+  const reportedFailures = Math.max(
+    0,
+    Math.floor(finiteOr(snapshot?.failures, 0))
+  );
+  const totalFailures = Math.min(
     totalCalls,
-    totalFailures: Math.min(
-      totalCalls,
-      Math.max(0, Math.floor(finiteOr(snapshot?.failures, 0)))
-    ),
-    averageMs: traces.length
-      ? Math.round((sampledMs / traces.length) * 100) / 100
-      : 0,
+    Math.max(sampledFailures, reportedFailures)
+  );
+  const hiddenFailures = Math.max(0, totalFailures - sampledFailures);
+  const averageMs = sampledCalls
+    ? Math.round((sampledMs / sampledCalls) * 100) / 100
+    : 0;
+  const sampleCoverage = totalCalls
+    ? Math.round((sampledCalls / totalCalls) * 10000) / 10000
+    : 0;
+
+  const review: EfficiencyReview = {
+    scope: 'recent-tool-calls',
+    status: 'unavailable',
+    traceAvailable,
+    persistence: 'in-memory',
+    sampledCalls,
+    sampledFailures,
+    totalCalls,
+    totalFailures,
+    sampleCoverage,
+    averageMs,
     findings,
+    message: '',
     automaticChanges: false,
+  };
+
+  if (!traceAvailable) {
+    return {
+      ...review,
+      message:
+        'Efficiency telemetry is unavailable; the host did not provide a usable in-memory tool-call trace. No efficiency conclusion can be drawn.',
+    };
+  }
+
+  if (sampledCalls === 0 && totalFailures > 0) {
+    return {
+      ...review,
+      status: 'attention',
+      message: `The current trace has no valid samples, but the host reports ${countLabel(
+        totalFailures,
+        'failure'
+      )}. Recent trace coverage is incomplete; do not treat this as healthy.`,
+    };
+  }
+
+  if (sampledCalls === 0) {
+    return {
+      ...review,
+      status: 'insufficient-evidence',
+      message:
+        'No valid tool-call samples are available yet; there is insufficient evidence to judge efficiency. The trace is in memory and resets when the process restarts.',
+    };
+  }
+
+  if (findings.length > 0 || sampledFailures > 0 || hiddenFailures > 0) {
+    const reasons: string[] = [];
+    if (findings.length > 0) {
+      reasons.push(
+        `${countLabel(findings.length, 'tool')} show repeated slow or failing work`
+      );
+    }
+    if (sampledFailures > 0) {
+      reasons.push(`${countLabel(sampledFailures, 'sampled call')} failed`);
+    }
+    if (hiddenFailures > 0) {
+      reasons.push(
+        `${countLabel(hiddenFailures, 'reported failure')} fall outside the current sample`
+      );
+    }
+    return {
+      ...review,
+      status: 'attention',
+      message: `${reasons.join('; ')}. ${coverageLabel(
+        sampledCalls,
+        totalCalls
+      )} Investigate before changing anything.`,
+    };
+  }
+
+  return {
+    ...review,
+    status: 'healthy',
+    message: `No sampled failures or repeated slow tools. ${coverageLabel(
+      sampledCalls,
+      totalCalls
+    )} This is a bounded in-memory window, not a guarantee.`,
   };
 }

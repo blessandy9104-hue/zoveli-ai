@@ -57,7 +57,13 @@ it; Zoveli cannot override them.
 `efficiency_review` reads the host's bounded in-memory trace of the most recent
 200 tool calls. Each sample contains only the tool name, duration and success
 flag. Arguments, results, prompts and error text are not exposed to the review,
-and the trace resets when the process restarts.
+and the trace resets when the process restarts. Guard-denied and unknown-tool
+attempts are counted as failed dispatches; recording a sample is best-effort
+and never changes the result of a tool call.
+
+The review reports `unavailable`, `insufficient-evidence`, `healthy` or
+`attention`, plus sample coverage and sampled-versus-total failures. A missing
+or empty trace is never presented as healthy.
 
 The review runs locally, makes no network requests, writes nothing to disk and
 does not enable the opt-in JSONL trace log. Its output is advisory: the

@@ -21,11 +21,118 @@ describe('efficiency review', () => {
       ],
     });
 
+    expect(report.status).toBe('attention');
+    expect(report.traceAvailable).toBe(true);
+    expect(report.persistence).toBe('in-memory');
     expect(report.sampledCalls).toBe(5);
+    expect(report.sampledFailures).toBe(0);
+    expect(report.sampleCoverage).toBe(0.8333);
     expect(report.findings.map((finding) => finding.tool)).toEqual(['slow']);
     expect(report.findings[0].averageMs).toBe(400);
     expect(report.findings[0].suggestion).toContain('user approval');
+    expect(report.message).toContain('Samples cover 5 of 6');
     expect(report.automaticChanges).toBe(false);
+  });
+
+  it('never reports a missing trace as healthy or zero evidence', () => {
+    const missing = reviewEfficiency(undefined);
+
+    expect(missing).toMatchObject({
+      status: 'unavailable',
+      traceAvailable: false,
+      sampledCalls: 0,
+      sampledFailures: 0,
+      totalCalls: 0,
+      totalFailures: 0,
+      sampleCoverage: 0,
+      findings: [],
+      automaticChanges: false,
+    });
+    expect(missing.message).toContain('unavailable');
+
+    const nullSnapshot = reviewEfficiency(null);
+    expect(nullSnapshot.status).toBe('unavailable');
+  });
+
+  it('reports an empty trace as insufficient evidence, not healthy', () => {
+    const report = reviewEfficiency({
+      calls: 0,
+      failures: 0,
+      totalMs: 0,
+      recent: [],
+    });
+
+    expect(report.status).toBe('insufficient-evidence');
+    expect(report.traceAvailable).toBe(true);
+    expect(report.sampledCalls).toBe(0);
+    expect(report.message).toContain('insufficient evidence');
+  });
+
+  it('reports one-off sampled failures as attention without inventing a finding', () => {
+    const report = reviewEfficiency({
+      calls: 1,
+      failures: 1,
+      totalMs: 50,
+      recent: [{ tool: 'flaky', durationMs: 50, ok: false }],
+    });
+
+    expect(report.status).toBe('attention');
+    expect(report.sampledFailures).toBe(1);
+    expect(report.totalFailures).toBe(1);
+    expect(report.findings).toEqual([]);
+    expect(report.message).toContain('1 sampled call failed');
+  });
+
+  it('reports healthy only when valid samples have no failures or findings', () => {
+    const report = reviewEfficiency({
+      calls: 3,
+      failures: 0,
+      totalMs: 30,
+      recent: [
+        { tool: 'fast', durationMs: 8, ok: true },
+        { tool: 'fast', durationMs: 10, ok: true },
+        { tool: 'other', durationMs: 12, ok: true },
+      ],
+    });
+
+    expect(report.status).toBe('healthy');
+    expect(report.sampledCalls).toBe(3);
+    expect(report.sampledFailures).toBe(0);
+    expect(report.sampleCoverage).toBe(1);
+    expect(report.message).toContain('Samples cover 3 of 3');
+    expect(report.message).toContain('not a guarantee');
+  });
+
+  it('reports attention when failures exist outside the bounded sample', () => {
+    const report = reviewEfficiency({
+      calls: 10,
+      failures: 3,
+      totalMs: 200,
+      recent: [
+        { tool: 'fast', durationMs: 10, ok: true },
+        { tool: 'fast', durationMs: 12, ok: true },
+      ],
+    });
+
+    expect(report.status).toBe('attention');
+    expect(report.sampledFailures).toBe(0);
+    expect(report.totalFailures).toBe(3);
+    expect(report.sampleCoverage).toBe(0.2);
+    expect(report.message).toContain('3 reported failures fall outside');
+  });
+
+  it('reports attention when an empty trace has recorded failures', () => {
+    const report = reviewEfficiency({
+      calls: 2,
+      failures: 2,
+      totalMs: 100,
+      recent: [],
+    });
+
+    expect(report.status).toBe('attention');
+    expect(report.sampledCalls).toBe(0);
+    expect(report.totalFailures).toBe(2);
+    expect(report.message).toContain('do not treat this as healthy');
   });
 
   it('reports repeated failures even with a small sample', () => {
@@ -40,6 +147,8 @@ describe('efficiency review', () => {
       ],
     });
 
+    expect(report.status).toBe('attention');
+    expect(report.sampledFailures).toBe(2);
     expect(report.findings).toHaveLength(1);
     expect(report.findings[0]).toMatchObject({
       tool: 'flaky',
@@ -165,9 +274,67 @@ describe('self-efficiency wiring', () => {
 
     expect(provided.reviewEfficiency().findings[0].tool).toBe('slow_tool');
     await expect(tool.execute(null)).resolves.toMatchObject({
+      status: 'attention',
       sampledCalls: 3,
       automaticChanges: false,
     });
+  });
+
+  it('returns unavailable when the host trace is missing or broken', async () => {
+    const withoutService = createMockContext();
+    zoveliCapability.setup(withoutService as any);
+    const missingTool = withoutService.register.mock.calls
+      .find((call: any[]) => call[0] === 'capability-tools')?.[1]
+      ?.find((entry: any) => entry.name === 'efficiency_review');
+
+    await expect(missingTool.execute(null)).resolves.toMatchObject({
+      status: 'unavailable',
+      traceAvailable: false,
+      sampledCalls: 0,
+      totalCalls: 0,
+      findings: [],
+      automaticChanges: false,
+    });
+
+    const brokenService = createMockContext({
+      get: (key: string) => {
+        if (key === 'host-efficiency') {
+          return {
+            snapshot: () => {
+              throw new Error('trace backend offline');
+            },
+          };
+        }
+        return undefined;
+      },
+    });
+    zoveliCapability.setup(brokenService as any);
+    const brokenTool = brokenService.register.mock.calls
+      .find((call: any[]) => call[0] === 'capability-tools')?.[1]
+      ?.find((entry: any) => entry.name === 'efficiency_review');
+
+    const result = await brokenTool.execute(null);
+    expect(result).toMatchObject({ status: 'unavailable', traceAvailable: false });
+    expect(JSON.stringify(result)).not.toContain('trace backend offline');
+  });
+
+  it('returns insufficient evidence from a fresh host instead of healthy', async () => {
+    const host = new ZoveliHost();
+    host.mount([zoveliCapability]);
+
+    const report = (await host.runTool('efficiency_review', {})) as any;
+    expect(report).toMatchObject({
+      status: 'insufficient-evidence',
+      traceAvailable: true,
+      persistence: 'in-memory',
+      sampledCalls: 0,
+      sampledFailures: 0,
+      totalCalls: 0,
+      totalFailures: 0,
+      findings: [],
+      automaticChanges: false,
+    });
+    expect(report.message).toContain('insufficient evidence');
   });
 
   it('routes host telemetry through the real dispatch loop without error text', async () => {
@@ -213,6 +380,10 @@ describe('self-efficiency wiring', () => {
       slowMs: 10,
       minCalls: 2,
     })) as any;
+    expect(report.status).toBe('attention');
+    expect(report.traceAvailable).toBe(true);
+    expect(report.persistence).toBe('in-memory');
+    expect(report.sampledFailures).toBe(3);
     expect(report.findings.map((finding: any) => finding.tool)).toEqual(
       expect.arrayContaining(['slow_tool', 'failing_tool'])
     );
@@ -228,6 +399,8 @@ describe('self-efficiency wiring', () => {
     expect(section).toBeDefined();
     expect(text).toContain('## Self-Efficiency Rules');
     expect(text).toContain('efficiency_review');
+    expect(text).toContain('unavailable');
+    expect(text).toContain('insufficient-evidence');
     expect(text).toContain('WAIT for explicit user approval');
     expect(text).toContain('Never enable persistent telemetry');
   });

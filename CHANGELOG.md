@@ -47,6 +47,12 @@ the new section **before** running `pnpm release:check --release`.
 
 ### Changed
 
+- Make `efficiency_review` fail honestly: it now returns an explicit
+  `unavailable`, `insufficient-evidence`, `healthy`, or `attention` status,
+  plus trace availability, in-memory persistence, sampled failures, sample
+  coverage, and a bounded-evidence message. A missing or empty trace is never
+  reported as healthy. Host tracing now includes guard-denied and unknown-tool
+  attempts, and telemetry failures cannot break tool dispatch.
 - The runtime system prompt and every persona now state plainly that Zoveli is
   software and must never claim to be conscious, sentient, self-aware, or a
   general intelligence. Capability reports stay limited to mounted tools.

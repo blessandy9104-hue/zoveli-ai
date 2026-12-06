@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import * as http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { ZoveliHost } from '../../packages/host/src/host';
@@ -52,10 +52,20 @@ describe('ZoveliHost', () => {
     await expect(host.runTool('echo', { msg: 'hi' })).resolves.toBe('hi');
   });
 
-  it('rejects unknown tools with a clear error', async () => {
+  it('rejects unknown tools with a clear error and traces the attempt', async () => {
     const host = new ZoveliHost();
     host.mount([]);
     await expect(host.runTool('nope', {})).rejects.toThrow('unknown tool: nope');
+
+    const stats = host.toolStats();
+    expect(stats.calls).toBe(1);
+    expect(stats.failures).toBe(1);
+    expect(stats.recent[0]).toMatchObject({
+      tool: 'nope',
+      registration: 'host',
+      ok: false,
+    });
+    expect(stats.recent[0].error).toContain('unknown tool: nope');
   });
 
   it('resolves provided services before registrations', () => {
@@ -122,6 +132,31 @@ describe('ZoveliHost tool trace', () => {
     for (let i = 0; i < 5; i += 1) await host.runTool('noop');
     expect(host.toolStats(2).recent).toHaveLength(2);
     expect(host.toolStats(2).calls).toBe(5);
+  });
+
+  it('never lets a failing telemetry sink break tool dispatch', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const host = new ZoveliHost({
+        eventLog: {
+          write: () => {
+            throw new Error('trace disk unavailable');
+          },
+        } as any,
+      });
+      host.mount([
+        fakePlugin('a', [{ name: 'ok', description: 'ok', execute: async () => 'value' }]),
+      ]);
+
+      await expect(host.runTool('ok')).resolves.toBe('value');
+      expect(host.toolStats()).toMatchObject({ calls: 1, failures: 0 });
+      expect(host.toolStats().recent[0]).toMatchObject({ tool: 'ok', ok: true });
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('structured log write failed')
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });
 

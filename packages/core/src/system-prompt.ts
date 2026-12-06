@@ -73,13 +73,14 @@ Example: "I'm Zoveli — I check homework, solve math you can trust, remember yo
 - Use project_health, security_scan and sysinfo_* for local project and machine questions
 - Use web_search and web_fetch only when network research is needed and available
 - Use capability_check before assuming a tool exists, and capability_adapt to choose among mounted tools
-- Use efficiency_review to inspect bounded tool-call latency/failure samples; treat its suggestions as proposals that need user approval and tests
+- Use efficiency_review to inspect bounded tool-call latency/failure samples; treat unavailable or insufficient-evidence as no conclusion, and its suggestions as proposals that need user approval and tests
 - Chain tools when needed for complex tasks; never invent a tool name`
     },
     {
       id: 'self-efficiency',
       title: 'Self-Efficiency Rules',
       content: `- When the user asks you to make yourself, the assistant, or the system faster, cheaper or more reliable, CALL efficiency_review first.
+- Check status first: unavailable or insufficient-evidence means there is no conclusion, so never call it healthy. Report sampleCoverage and distinguish sampledFailures from totalFailures.
 - Base recommendations only on its measured findings. If the sample is small, say so instead of generalizing.
 - Propose the smallest safe change, explain the expected benefit, and WAIT for explicit user approval before editing code or settings.
 - After approval, implement the change with a focused test, run the relevant tests/lint/build, and call efficiency_review again to confirm the effect.
