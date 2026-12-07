@@ -7,10 +7,13 @@ see what was understood.
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Callable, Dict, FrozenSet, List, Optional, Tuple
+
+import sympy as sp
 
 from .safe_expr import ParseError, free_names, placeholders, split_equation, to_sympy
 
@@ -476,6 +479,119 @@ def _probability(m: re.Match, raw: str) -> Command:
     raise ParseError("probability needs 'binomial n <n> k <k> p <p>', 'dice sum <s>' or 'coin <k> heads in <n>'")
 
 
+def _complex_text(text: str) -> str:
+    """Accept the usual ``i`` spelling without touching names like ``sin``."""
+    return re.sub(r"(?<![A-Za-z])i\b", "I", text.strip())
+
+
+def _numeric_complex(text: str, what: str) -> Any:
+    value = to_sympy(_complex_text(text))
+    if getattr(value, "free_symbols", None):
+        raise ParseError(f"{what} must be numeric (no variables)")
+    if value.has(sp.oo, -sp.oo, sp.zoo, sp.nan):
+        raise ParseError(f"{what} must be finite")
+    try:
+        real, imag = value.as_real_imag()
+        re_float, im_float = float(sp.N(real, 30)), float(sp.N(imag, 30))
+    except (TypeError, ValueError):
+        raise ParseError(f"{what} must be a real or complex number") from None
+    if not (math.isfinite(re_float) and math.isfinite(im_float)):
+        raise ParseError(f"{what} must be finite")
+    return value
+
+
+def _take_option(body: str, pattern: str) -> Tuple[Optional[re.Match], str]:
+    match = re.search(pattern, body, _I)
+    if not match:
+        return None, body
+    return match, (body[:match.start()] + " " + body[match.end():]).strip()
+
+
+def _zeta(m: re.Match, raw: str) -> Command:
+    body = re.sub(r"^s\s*=\s*", "", m.group(1).strip(), flags=_I)
+    value = _numeric_complex(body, "zeta argument")
+    if sp.simplify(value - 1) == 0:
+        raise ParseError("zeta has a pole at s = 1")
+    real, imag = value.as_real_imag()
+    if abs(float(sp.N(real, 30))) > 1000 or abs(float(sp.N(imag, 30))) > 1000:
+        raise ParseError("zeta argument exceeds the resource limit (|Re s| and |Im s| <= 1000)")
+    return Command("zeta", {"s": str(value)}, f"zeta {body}", raw)
+
+
+def _lorenz(m: re.Match, raw: str) -> Command:
+    body = (m.group(1) or "").strip()
+    body = re.sub(r"^attractor\b", "", body, flags=_I).strip()
+    values = {"sigma": Fraction(10), "rho": Fraction(28), "beta": Fraction(8, 3)}
+    initial = (Fraction(1), Fraction(1), Fraction(1))
+    t0, t1 = Fraction(0), Fraction(20)
+
+    found, body = _take_option(
+        body,
+        r"\binitial\s+(" + _NUM + r")\s*[,\s]\s*(" + _NUM + r")\s*[,\s]\s*(" + _NUM + r")\b",
+    )
+    if found:
+        initial = tuple(_frac(found.group(i), "initial coordinate") for i in (1, 2, 3))  # type: ignore[assignment]
+    for name in ("sigma", "rho", "beta"):
+        found, body = _take_option(body, rf"\b{name}\s+(" + _NUM + r")\b")
+        if found:
+            values[name] = _frac(found.group(1), name)
+    found, body = _take_option(
+        body, r"\bfrom\s+(" + _NUM + r")\s+to\s+(" + _NUM + r")\b"
+    )
+    if found:
+        t0, t1 = _frac(found.group(1), "initial time"), _frac(found.group(2), "final time")
+    if body:
+        raise ParseError(f"unrecognized Lorenz option(s): {body!r}")
+
+    sigma, rho, beta = values["sigma"], values["rho"], values["beta"]
+    if sigma <= 0 or beta <= 0:
+        raise ParseError("Lorenz sigma and beta must be positive")
+    span = t1 - t0
+    if span <= 0:
+        raise ParseError("the Lorenz final time must be after the initial time")
+    if span > 25:
+        raise ParseError("the Lorenz horizon is capped at 25 time units")
+    if any(abs(v) > 10 ** 6 for v in (sigma, rho, beta, t0, t1, *initial)):
+        raise ParseError("Lorenz parameters exceed the resource limit")
+    canon = (f"lorenz sigma {_fmt(sigma)} rho {_fmt(rho)} beta {_fmt(beta)} "
+             f"initial {_fmt(initial[0])} {_fmt(initial[1])} {_fmt(initial[2])} "
+             f"from {_fmt(t0)} to {_fmt(t1)}")
+    return Command("lorenz", {
+        "sigma": _fmt(sigma), "rho": _fmt(rho), "beta": _fmt(beta),
+        "initial_0": _fmt(initial[0]), "initial_1": _fmt(initial[1]), "initial_2": _fmt(initial[2]),
+        "t0": _fmt(t0), "t1": _fmt(t1),
+    }, canon, raw)
+
+
+def _mandelbrot(m: re.Match, raw: str) -> Command:
+    body = (m.group(1) or "").strip()
+    if not body:
+        raise ParseError("mandelbrot needs a point, like 'mandelbrot -0.75 0.1'")
+    found, body = _take_option(body, r"\bmax(?:imum)?\s+(\d+)\b")
+    max_iter = int(found.group(1)) if found else 1000
+    if not 1 <= max_iter <= 100_000:
+        raise ParseError("mandelbrot max iterations must be between 1 and 100000")
+    body = re.sub(r"^(?:at|point|c)\s+", "", body, flags=_I).strip()
+    if not body:
+        raise ParseError("mandelbrot needs a point, like 'mandelbrot -0.75 0.1'")
+
+    pair = re.fullmatch(r"(" + _NUM + r")\s*(?:,|\s)\s*(" + _NUM + r")", body)
+    if pair:
+        real = _frac(pair.group(1), "real part")
+        imag = _frac(pair.group(2), "imaginary part")
+    else:
+        value = _numeric_complex(body, "Mandelbrot point")
+        re_, im_ = value.as_real_imag()
+        if not (re_.is_Rational and im_.is_Rational):
+            raise ParseError("Mandelbrot point coordinates must be rational, like -0.75+0.1i")
+        real = Fraction(int(re_.p), int(re_.q))
+        imag = Fraction(int(im_.p), int(im_.q))
+    if abs(real) > 10 ** 6 or abs(imag) > 10 ** 6:
+        raise ParseError("Mandelbrot point coordinates exceed the resource limit")
+    return Command("mandelbrot", {"real": _fmt(real), "imag": _fmt(imag), "max_iter": max_iter},
+                   f"mandelbrot c {_fmt(real)} {_fmt(imag)} max {max_iter}", raw)
+
+
 # --------------------------------------------------------------------------- pattern table
 _I = re.IGNORECASE
 _PATTERNS: List[Tuple[re.Pattern, Builder]] = [
@@ -487,6 +603,9 @@ _PATTERNS: List[Tuple[re.Pattern, Builder]] = [
     (re.compile(r"^pythagoras\s+(.+)$", _I), _pythagoras),
     (re.compile(r"^trig\s+(sin|cos|tan)\s+(.+)$", _I), _trig),
     (re.compile(r"^probability\s+(.+)$", _I), _probability),
+    (re.compile(r"^(?:riemann\s+)?zeta(?:\s+function)?\s*(?:of|at)?\s*\(?\s*(.+?)\s*\)?$", _I), _zeta),
+    (re.compile(r"^lorenz(?:\s+attractor)?(?:\s+(.+))?$", _I), _lorenz),
+    (re.compile(r"^mandelbrot(?:\s+(.+))?$", _I), _mandelbrot),
     (re.compile(r"^(?:dsolve|solve ode|ode)[: ]\s*(.+)$", _I), _dsolve),
     (re.compile(r"^(?P<kw>prove|show that|verify|is it always true that)\s*(?:\[?(?P<dom>int(?:eger)?|real)\]?\s*[:,]?)?\s*(?P<formula>.+)$", _I), _logic),
     (re.compile(r"^(?P<kw>sat|satisfiable|is satisfiable|find values(?: such that)?|constraints?)\s*(?:\[?(?P<dom>int(?:eger)?|real)\]?\s*[:,]?)?\s*(?P<formula>.+)$", _I), _logic),

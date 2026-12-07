@@ -26,7 +26,7 @@ const SPECIALISTS: Record<SpecialistDomain, SpecialistConfig> = {
   calculus: {
     tool: 'math_calculus_solve',
     defaultOp: 'integrate',
-    hint: 'CALCULUS SPECIALIST: you own derivative/integrate/limit/dsolve. CALL math_calculus_solve; STATE ONLY VERIFIED values.',
+    hint: 'CALCULUS SPECIALIST: you own derivative/integrate/limit/dsolve/lorenz (Lorenz trajectories are numerical and tolerance-limited). CALL math_calculus_solve; STATE ONLY VERIFIED values.',
   },
   statistics: {
     tool: 'math_stats_solve',
@@ -56,7 +56,7 @@ const SPECIALISTS: Record<SpecialistDomain, SpecialistConfig> = {
   geometry: {
     tool: 'math_geometry_solve',
     defaultOp: 'area',
-    hint: 'GEOMETRY SPECIALIST: you own area/volume/pythagoras. CALL math_geometry_solve; STATE ONLY VERIFIED values.',
+    hint: 'GEOMETRY SPECIALIST: you own area/volume/pythagoras/mandelbrot (finite-iteration escape classification). CALL math_geometry_solve; STATE ONLY VERIFIED values.',
   },
   trigonometry: {
     tool: 'math_trigonometry_solve',
@@ -76,7 +76,7 @@ const SPECIALISTS: Record<SpecialistDomain, SpecialistConfig> = {
   number: {
     tool: 'math_number_solve',
     defaultOp: 'is_prime',
-    hint: 'NUMBER SPECIALIST: you own is_prime/factor_int/gcd/lcm/modpow/factorial/choose. CALL math_number_solve; STATE ONLY VERIFIED values.',
+    hint: 'NUMBER SPECIALIST: you own is_prime/factor_int/gcd/lcm/modpow/factorial/choose/zeta (Riemann zeta is a numeric approximation). CALL math_number_solve; STATE ONLY VERIFIED values.',
   },
 };
 

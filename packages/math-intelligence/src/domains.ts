@@ -11,21 +11,21 @@ export const DOMAIN_OPERATIONS: Record<Exclude<MathDomain, 'general'>, string[]>
   algebra: [
     'evaluate', 'simplify', 'expand', 'factor', 'solve',
   ],
-  calculus: ['derivative', 'integrate', 'limit', 'dsolve'],
+  calculus: ['derivative', 'integrate', 'limit', 'dsolve', 'lorenz'],
   statistics: ['stat'],
   logic: ['sat', 'prove'],
   units: ['convert'],
   discrete: ['shortest_path'],
   arithmetic: ['percent', 'ratio'],
-  geometry: ['area', 'volume', 'pythagoras'],
+  geometry: ['area', 'volume', 'pythagoras', 'mandelbrot'],
   trigonometry: ['trig'],
   probability: ['probability'],
   linear: ['determinant', 'rank', 'inverse', 'linsolve', 'matmul', 'eigenvalues'],
-  number: ['is_prime', 'factor_int', 'gcd', 'lcm', 'modpow', 'factorial', 'choose'],
+  number: ['is_prime', 'factor_int', 'gcd', 'lcm', 'modpow', 'factorial', 'choose', 'zeta'],
 };
 
 const CALCULUS_HINT =
-  /\b(derivative|differentiat\w*|integrat\w*|integral|antiderivative|limit|dsolve|differential equation)\b|d\/d[xyt]\b/i;
+  /\b(derivative|differentiat\w*|integrat\w*|integral|antiderivative|limit|dsolve|differential equation|lorenz|attractor|trajectory)\b|d\/d[xyt]\b/i;
 const STATISTICS_HINT =
   /\b(statistic\w*|mean|median|variance|std|standard deviation|regression|correlation|confidence|p-value|hypothesis|anova|histogram|quartile|percentile)\b/i;
 const LOGIC_HINT =
@@ -39,7 +39,7 @@ const ALGEBRA_HINT =
 const ARITHMETIC_HINT =
   /\b(percent|percentage|ratio|proportion)\b/i;
 const GEOMETRY_HINT =
-  /\b(area|volume|pythagoras|triangle|circle|rectangle|sphere|hypotenuse|perimeter)\b/i;
+  /\b(area|volume|pythagoras|triangle|circle|rectangle|sphere|hypotenuse|perimeter|mandelbrot|fractal)\b/i;
 const TRIG_HINT =
   /\b(trig|sine|cosine|tangent|degrees|radians|sin|cos|tan)\b/i;
 const PROBABILITY_HINT =
@@ -47,7 +47,7 @@ const PROBABILITY_HINT =
 const LINEAR_HINT =
   /\b(determinant|eigenvalu|matrix|linsolve|linear system|matmul|rank|inverse)\b/i;
 const NUMBER_HINT =
-  /\b(prime|factor integer|gcd|lcm|modpow|factorial|choose)\b/i;
+  /\b(prime|factor integer|gcd|lcm|modpow|factorial|choose|zeta|riemann)\b/i;
 
 /**
  * Route a request to its specialist domain. Explicit `operation` wins;

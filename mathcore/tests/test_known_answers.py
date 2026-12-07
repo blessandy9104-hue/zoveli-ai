@@ -80,6 +80,11 @@ CASES = [
     ("probability binomial n 10 k 3 p 0.5", "15/128"),
     ("probability dice sum 7", "1/6"),
     ("probability coin 3 heads in 5", "5/16"),
+    ("zeta 2", "1.6449340668482264365"),
+    ("zeta -1", "-0.083333333333333333333"),
+    ("lorenz from 0 to 5", "(-6.5121137, -6.9740428, 23.92413)"),
+    ("mandelbrot 2 0", "escaped at iteration 2"),
+    ("mandelbrot -1 0", "did not escape within 1000 iterations"),
 ]
 
 

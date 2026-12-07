@@ -359,7 +359,7 @@ same verified math engine and local memory. Details:
 
 ## Features
 
-- **🔬 Verified Mathematics** — one AI math intelligence subsystem: mathcore MCP gives zero-hallucination math with hash-chained audit certificates, governed with 12 specialists (algebra, calculus, statistics, logic, units, discrete, arithmetic, geometry, trigonometry, probability, linear, number). Python specialists load lazily on first use.
+- **🔬 Verified Mathematics** — one AI math intelligence subsystem: mathcore MCP gives zero-hallucination math with hash-chained audit certificates, governed with 12 specialists (algebra, calculus, statistics, logic, units, discrete, arithmetic, geometry, trigonometry, probability, linear, number). Python specialists load lazily on first use. Numeric specialists (Riemann zeta, Lorenz trajectories, Mandelbrot escape classification) always state their approximation or finite-limit caveats instead of claiming a plain proof.
 - **🧠 Local-First Memory** — SQLite store with FTS5 ranked search, wiki-links and tags (Markdown vault kept as human-readable export mirror)
 - **🤖 Full Agent Framework** — 23 packages: agent loop, tools, chat, verified math, memory, and system capabilities (`/tools` or `GET /api/tools` lists the 60 default tools; desktop adds 2 auth tools)
 - **🔌 MCP server** — `zoveli mcp` exposes the host's tools over local stdio for MCP clients; the remote HTTP server exposes an allowlisted math surface

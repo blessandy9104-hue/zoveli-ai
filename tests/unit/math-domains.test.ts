@@ -52,6 +52,9 @@ describe('governed math domains', () => {
     expect(routeDomain({ operation: 'is_prime', request: '' })).toBe('number');
     expect(routeDomain({ operation: 'factorial', request: '' })).toBe('number');
     expect(routeDomain({ operation: 'choose', request: '' })).toBe('number');
+    expect(routeDomain({ operation: 'zeta', request: '' })).toBe('number');
+    expect(routeDomain({ operation: 'lorenz', request: '' })).toBe('calculus');
+    expect(routeDomain({ operation: 'mandelbrot', request: '' })).toBe('geometry');
     expect(routeDomain({ operation: 'frobnicate', request: '' })).toBe('general');
   });
 
@@ -74,6 +77,9 @@ describe('governed math domains', () => {
     expect(routeDomain({ request: 'probability binomial n 10 k 3' })).toBe('probability');
     expect(routeDomain({ request: 'eigenvalues of the matrix' })).toBe('linear');
     expect(routeDomain({ request: 'is 17 prime' })).toBe('number');
+    expect(routeDomain({ request: 'riemann zeta at 2' })).toBe('number');
+    expect(routeDomain({ request: 'lorenz attractor from 0 to 5' })).toBe('calculus');
+    expect(routeDomain({ request: 'mandelbrot set point -0.75 0.1' })).toBe('geometry');
     expect(routeDomain({ request: 'hello, how are you' })).toBe('general');
   });
 
@@ -86,8 +92,8 @@ describe('governed math domains', () => {
         expect(routeDomain({ operation: op, request: '' })).toBe(domain);
       }
     }
-    // All 34 mathcore ops are owned now; general takes only the unknown.
-    expect(Object.values(DOMAIN_OPERATIONS).flat().length).toBe(34);
+    // All 37 mathcore ops are owned now; general takes only the unknown.
+    expect(Object.values(DOMAIN_OPERATIONS).flat().length).toBe(37);
   });
 
   it('builds parser-compatible commands (surface heads, not op ids)', () => {
@@ -104,6 +110,9 @@ describe('governed math domains', () => {
     expect(buildCommand('pythagoras', 'legs 3 4')).toBe('pythagoras legs 3 4');
     expect(buildCommand('trig', 'sin 30 degrees')).toBe('sin 30 degrees');
     expect(buildCommand('probability', 'binomial n 10 k 3 p 0.5')).toBe('binomial n 10 k 3 p 0.5');
+    expect(buildCommand('zeta', '2')).toBe('zeta 2');
+    expect(buildCommand('lorenz', 'from 0 to 5')).toBe('lorenz from 0 to 5');
+    expect(buildCommand('mandelbrot', '-0.75 0.1')).toBe('mandelbrot -0.75 0.1');
     expect(invocationHead('convert')).toBe('convert');
   });
 

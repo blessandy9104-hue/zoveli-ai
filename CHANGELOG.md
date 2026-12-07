@@ -11,6 +11,19 @@ the new section **before** running `pnpm release:check --release`.
 
 ### Added
 
+- Add three honest numeric specialists to mathcore, routed through the
+  existing number, calculus and geometry domains: `zeta` (Riemann zeta at a
+  numeric real or complex argument, computed twice and cross-checked against
+  the reflection formula, conjugate symmetry and Dirichlet tail), `lorenz`
+  (the Lorenz attractor integrated with SciPy DOP853 and a fixed-step RK4,
+  capped at 25 time units, with bounded-orbit, half-step stability and
+  divergence checks), and `mandelbrot` (rational-point escape
+  classification with independent mpmath and complex-double orbits, capped at
+  100,000 iterations). All three always carry explicit numeric caveats and
+  render as `VERIFIED (with caveats)`, never a plain `VERIFIED`: zeta is a
+  20-significant-digit approximation, Lorenz point values are
+  tolerance-limited and chaotic, and a Mandelbrot escape is a witness
+  (`|z| > 2`) while "did not escape" is never a proof of membership.
 - Add a **Settings → Reviews** page and a read-only `GET /api/reviews`
   endpoint that render the live self-efficiency review, linked from the
   homepage. Opening or refreshing the view reads the existing in-memory trace

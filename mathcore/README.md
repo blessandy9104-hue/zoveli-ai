@@ -44,6 +44,9 @@ mathcore-mcp          # MCP server (stdio) so any MCP-capable AI can call it
 | `stat` (sum, min, max, mean, median, variance, stdev) | exact rationals, NumPy, `statistics` | n/a |
 | `convert` (length, mass, time, volume, energy, temperature) | exact NIST table, pint | exact round trip |
 | `shortest_path` | Dijkstra, Bellman–Ford, NetworkX | path exists and sums to the cost |
+| `zeta` (Riemann zeta, numeric) | mpmath, own Euler–Maclaurin continuation | reflection formula, conjugate symmetry, Dirichlet tail bound |
+| `lorenz` (Lorenz attractor, finite horizon) | SciPy DOP853, own fixed-step RK4 | bounded orbit, half-step stability, constant divergence |
+| `mandelbrot` (escape classification) | mpmath orbit, complex-double orbit | escape witness, conjugate symmetry |
 
 ## The rule that decides what is released
 
@@ -79,6 +82,7 @@ The overlay is **untested against a running harness**; the MCP server itself is 
 * Solving: for polynomials in one variable and square linear systems the solution list is complete. For other equations every listed solution is verified but completeness is not claimed, and the result is marked partial. Infinite solution sets are refused.
 * Z3 proofs of arithmetic statements have no independent proof engine; they are marked partial. Propositional formulas are fully checked by truth table.
 * NumPy comparisons use a tolerance (about 1e-8 relative); exact methods are compared exactly.
+* **Numeric specialists are approximations by design.** `zeta` is a 20-significant-digit numeric value, not a closed-form proof and not a claim about the Riemann hypothesis. `lorenz` integrates a chaotic ODE over a horizon capped at 25 time units; its tolerance-limited values are labelled as such and can never be a proof of long-term behaviour. `mandelbrot` classifies rational points with an iteration cap: a detected escape is a checkable witness (`|z| > 2`), but "did not escape" within the cap is never a proof of membership in the set.
 * Hard problems (large semiprimes, intractable integrals) time out and are withheld; they are never approximated silently.
 * The "run machines and robots perfectly" idea holds only as far as the *model* of the machine and the translation of the request are right. This subsystem makes the calculation step exact and checkable; it does not make a physical system safe by itself.
 
@@ -88,7 +92,7 @@ The overlay is **untested against a running harness**; the MCP server itself is 
 pip install -e .[test] && pytest
 ```
 
-132 tests, about 86% line coverage: 60 known answers across every operation, 26 claim-audit cases, fault injection (a wrong engine is outvoted; two engines wrong in the same way are stopped by the witness check; all engines wrong releases nothing; crashing and hanging engines), hostile inputs, hash-chain tampering, the MCP protocol, and property tests on random inputs.
+200 tests: 82 known answers across every operation, claim-audit cases, fault injection (a wrong engine is outvoted; two engines wrong in the same way are stopped by the witness check; all engines wrong releases nothing; crashing and hanging engines), hostile inputs, hash-chain tampering, the MCP protocol, and property tests on random inputs.
 
 ## Adding an operation
 

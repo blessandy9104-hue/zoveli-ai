@@ -19,11 +19,13 @@ OPS_MODULES = {
     "ops_arithmetic": ("percent", "ratio"),
     "ops_calculus": ("derivative", "integrate", "limit", "dsolve"),
     "ops_data": ("stat", "convert", "shortest_path"),
+    "ops_dynamics": ("lorenz", "mandelbrot"),
     "ops_geometry": ("area", "volume", "pythagoras"),
     "ops_integer": ("is_prime", "factor_int", "gcd", "lcm", "modpow", "factorial", "choose"),
     "ops_linear": ("determinant", "rank", "inverse", "eigenvalues", "linsolve", "matmul"),
     "ops_logic": ("sat", "prove"),
     "ops_probability": ("probability",),
+    "ops_special": ("zeta",),
     "ops_trig": ("trig",),
 }
 
@@ -43,6 +45,8 @@ OPS_MIN_PARAMS = {
     "stat": 1,
     "convert": 0,
     "shortest_path": 1,
+    "lorenz": 3,
+    "mandelbrot": 1,
     "area": 0,
     "volume": 0,
     "pythagoras": 0,
@@ -62,6 +66,7 @@ OPS_MIN_PARAMS = {
     "sat": 7,
     "prove": 7,
     "probability": 0,
+    "zeta": 3,
     "trig": 0,
 }
 

@@ -12,7 +12,7 @@ export const mathcoreTools: Tool[] = [
       type: 'object',
       properties: {
         expression: { type: 'string', description: 'Mathematical expression to compute' },
-        operation: { type: 'string', description: 'Operation type: evaluate, solve, derivative, integrate, simplify, factor, expand, limit, determinant, eigenvalues, is_prime, factor_int, gcd, lcm, modpow, factorial, choose, sat, prove, stat, convert, shortest_path', enum: ['evaluate', 'solve', 'derivative', 'integrate', 'simplify', 'factor', 'expand', 'limit', 'determinant', 'eigenvalues', 'linsolve', 'matmul', 'inverse', 'rank', 'is_prime', 'factor_int', 'gcd', 'lcm', 'modpow', 'factorial', 'choose', 'sat', 'prove', 'stat', 'convert', 'shortest_path'] }
+        operation: { type: 'string', description: 'Operation type: evaluate, solve, derivative, integrate, simplify, factor, expand, limit, determinant, eigenvalues, is_prime, factor_int, gcd, lcm, modpow, factorial, choose, sat, prove, stat, convert, shortest_path, zeta, lorenz, mandelbrot', enum: ['evaluate', 'solve', 'derivative', 'integrate', 'simplify', 'factor', 'expand', 'limit', 'determinant', 'eigenvalues', 'linsolve', 'matmul', 'inverse', 'rank', 'is_prime', 'factor_int', 'gcd', 'lcm', 'modpow', 'factorial', 'choose', 'sat', 'prove', 'stat', 'convert', 'shortest_path', 'zeta', 'lorenz', 'mandelbrot'] }
       },
       required: ['expression']
     },
