@@ -13,7 +13,8 @@ import {
 } from '@zoveli/auth';
 import { redactSecrets } from '@zoveli/secscan';
 import { chatSetupReply } from './onboarding.js';
-import { renderLoginPage } from './pages.js';
+import { renderLoginPage, renderSettingsPage } from './pages.js';
+import { readEfficiencyReview } from './reviews.js';
 import {
   withSecurityHeaders,
   isHostAllowed,
@@ -54,11 +55,17 @@ function clientIp(req: http.IncomingMessage): string {
   return req.socket?.remoteAddress || 'unknown';
 }
 
-function json(res: http.ServerResponse, status: number, body: unknown): void {
+function json(
+  res: http.ServerResponse,
+  status: number,
+  body: unknown,
+  extraHeaders: Record<string, string> = {}
+): void {
   const text = JSON.stringify(body);
   res.writeHead(status, withSecurityHeaders({
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': String(Buffer.byteLength(text)),
+    ...extraHeaders,
   }));
   res.end(text);
 }
@@ -146,7 +153,7 @@ export function createRequestHandler(options: DesktopRequestOptions): http.Reque
         const hasSession = Boolean(sessionEmailFromCookie(req.headers.cookie));
         const hasApiAccess = apiRequestAuthorized(req);
         if (!hasSession && !hasApiAccess) {
-          if (req.method === 'GET' && url.pathname === '/') {
+          if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/settings')) {
             res.writeHead(302, withSecurityHeaders({ Location: '/login' }));
             res.end();
             return;
@@ -163,7 +170,15 @@ export function createRequestHandler(options: DesktopRequestOptions): http.Reque
         res.end(homePage);
         return;
       }
-
+      if (req.method === 'GET' && url.pathname === '/settings') {
+        const page = renderSettingsPage();
+        res.writeHead(200, withSecurityHeaders({
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Length': String(Buffer.byteLength(page)),
+        }));
+        res.end(page);
+        return;
+      }
 
       if (req.method === 'GET' && url.pathname === '/health') {
         json(res, 200, { ok: true, tools: host.tools().length });
@@ -179,6 +194,16 @@ export function createRequestHandler(options: DesktopRequestOptions): http.Reque
             plugin: t.plugin,
             inputSchema: t.parameters ?? { type: 'object', properties: {}, additionalProperties: false },
           }))
+        );
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/reviews') {
+        // Live, read-only, in-memory evidence: never cache a stale verdict.
+        json(
+          res,
+          200,
+          { ok: true, review: readEfficiencyReview(host) },
+          { 'Cache-Control': 'no-store' }
         );
         return;
       }

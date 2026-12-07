@@ -45,6 +45,12 @@ assistant behavior, backed by `efficiency_review` in the capability plugin.
 5. **Capability discovery.** `efficiency.self-review` is reported only when
    `efficiency_review` is actually mounted, matching the existing live-tool
    inventory rule.
+6. **Visible review surface.** The desktop server exposes the review read-only
+   at `GET /api/reviews` and renders it in **Settings → Reviews**, linked from
+   the homepage. The page calls `capability.reviewEfficiency()` rather than the
+   `efficiency_review` tool, so viewing a review does not add a measurement to
+   the trace. Missing, disabled, throwing or malformed services render as
+   `unavailable`, never `healthy`; the API sends `Cache-Control: no-store`.
 
 ## Integration points
 
@@ -54,8 +60,13 @@ assistant behavior, backed by `efficiency_review` in the capability plugin.
   `capability.reviewEfficiency` API.
 - `packages/capability/src/scanner.ts`: `efficiency.self-review` definition.
 - `packages/core/src/system-prompt.ts`: measurement, approval and test rules.
+- `apps/desktop/src/server/reviews.ts`: shape-checked, fail-closed view model.
+- `apps/desktop/src/server/pages.ts`: Settings page and homepage note.
+- `apps/desktop/src/server/routes.ts`: `/settings` and `/api/reviews` routes.
 - `tests/unit/efficiency.test.ts`: pure review, discovery, prompt and real host
   dispatch coverage.
+- `tests/unit/desktop-reviews.test.ts`, `tests/unit/desktop-pages.test.ts`:
+  fail-closed view-model and page-rendering coverage.
 
 ## Consequences
 

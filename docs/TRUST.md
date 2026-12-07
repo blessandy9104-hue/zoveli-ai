@@ -72,6 +72,13 @@ for explicit approval before editing code or settings. After approval, the
 change needs a focused test and a re-run of the review. `ZOVELI_TRACE_LOG`
 remains the only persistent tool-call log and stays off unless the user sets it.
 
+The desktop web UI exposes the same review read-only in **Settings → Reviews**
+and at `GET /api/reviews`. Opening or refreshing that view reads the existing
+in-memory trace through the capability service; it does not add a measured tool
+call, write to disk, or send anything over the network. If the service is
+missing or returns an unexpected result, the view says `unavailable` rather
+than claiming health.
+
 ## Audit logs
 
 ### Math audit chain

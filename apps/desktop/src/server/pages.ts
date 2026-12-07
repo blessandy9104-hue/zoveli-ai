@@ -38,6 +38,8 @@ ${themeHeadScript()}
   #tools ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
   .onboard-status { font-size: .85rem; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: .5rem .75rem; }
   .onboard-status a { color: var(--accent); }
+  .reviews-note { font-size: .85rem; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: .5rem .75rem; }
+  .reviews-note a { color: var(--accent); }
   .setup { border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 0 0 1rem; background: var(--panel); }
   .setup h2 { font-size: 1.1rem; margin-top: 0; }
   .setup ul { margin: .5rem 0; padding-left: 1.25rem; }
@@ -55,6 +57,7 @@ ${themeHeadScript()}
 <p>Local-first assistant. Math is verified by mathcore; local tools run on your machine. Optional account: <a href="/login" data-testid="login-link">log in / sign up</a> with any email address, including @proton.me, to receive a one-time code. No account is needed for local tools.</p>
 <p>No account needed for local tools. Math answers carry a <span class="badge">VERIFIED</span> badge — anything unverified is withheld, never guessed.</p>
 ${onboarding.status}
+<p class="reviews-note" data-testid="reviews-note">Self-efficiency reviews live in <a href="/settings#reviews" data-testid="settings-reviews-link">Settings → Reviews</a>. They read a bounded in-memory trace, are advisory, and never change code or settings without approval.</p>
 </header>
 <main id="main" tabindex="-1">
 ${onboarding.panel}
@@ -365,6 +368,200 @@ codeForm.addEventListener('submit', async (e) => {
 ${themeSwitcherHTML()}
 <script src="/vendor/lenis.min.js" defer></script>
 ${themeBootScript(unicornProjectId())}
+</body>
+</html>`);
+}
+
+let settingsPageCache: string | null = null;
+
+/**
+ * Settings shell with the Reviews section. The page is static; the section
+ * loads a fresh in-memory review from `/api/reviews` and can be refreshed
+ * without reloading. Every state is rendered with textContent, and an
+ * unreachable review service is shown as unavailable, never as healthy.
+ */
+export function renderSettingsPage(): string {
+  return (settingsPageCache ??= `<!doctype html>
+<html lang="en" data-theme="daylight" data-testid="app-root">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zoveli AI — settings</title>
+${themeHeadScript()}
+<style>
+  ${themeCSS()}
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; background: var(--bg); color: var(--fg); position: relative; z-index: 1; }
+  h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); }
+  h2 { font-size: 1.35rem; }
+  h3 { font-size: 1.05rem; }
+  a { color: var(--accent); }
+  header p { color: var(--muted); }
+  .reviews { border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.25rem; background: var(--panel); margin-top: 1.5rem; }
+  .review-heading-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .75rem; }
+  .review-heading-row h2 { margin: 0; }
+  .reviews > p:first-of-type { margin-top: 0; }
+  .review-status { display: inline-block; font-size: .8rem; font-weight: 600; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+  .review-status[data-status="healthy"] { background: var(--badge-bg); color: var(--badge-fg); }
+  .review-status[data-status="attention"] { color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  .review-status[data-status="loading"], .review-status[data-status="unavailable"], .review-status[data-status="insufficient-evidence"] { color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
+  #review-message { margin: .25rem 0 1rem; overflow-wrap: anywhere; }
+  #review-evidence { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .35rem 1rem; margin: 0 0 1rem; }
+  #review-evidence dt { color: var(--muted); }
+  #review-evidence dd { margin: 0; overflow-wrap: anywhere; }
+  #review-findings { margin: 0 0 1rem; padding-left: 1.25rem; }
+  #review-findings li { margin-bottom: .6rem; overflow-wrap: anywhere; }
+  .finding-tool { font-weight: 600; }
+  .privacy-note { font-size: .85rem; color: var(--muted); }
+  button { padding: 8px 16px; font: inherit; cursor: pointer; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--fg); }
+  button:disabled { cursor: progress; opacity: .7; }
+  @media (max-width: 480px) { body { margin: 1rem auto; padding: 0 .75rem; } }
+</style>
+</head>
+<body>
+<div id="us-bg" aria-hidden="true"></div>
+<a class="skip-link" href="#reviews">Skip to reviews</a>
+<header>
+<h1>Settings</h1>
+<p><a href="/" data-testid="back-to-chat">← Back to chat</a></p>
+</header>
+<main id="main" tabindex="-1">
+<section id="reviews" class="reviews" tabindex="-1" aria-labelledby="reviews-heading" aria-busy="true">
+<div class="review-heading-row">
+<h2 id="reviews-heading">Reviews</h2>
+<span id="review-status" data-testid="review-status" class="review-status" data-status="loading" role="status" aria-live="polite">Loading review…</span>
+</div>
+<p>Self-efficiency review of recent local tool calls. Advisory only — it never changes code or settings.</p>
+<p id="review-message" data-testid="review-message">Reading the latest in-memory tool trace…</p>
+<dl id="review-evidence" data-testid="review-evidence"></dl>
+<h3>Findings</h3>
+<ul id="review-findings" data-testid="review-findings"><li>Loading findings…</li></ul>
+<button type="button" id="review-refresh" data-testid="review-refresh">Refresh review</button>
+<p class="privacy-note" data-testid="review-privacy">Reviews use only the latest 200 tool calls held in memory on this machine. Nothing is written to disk or sent anywhere, and the trace resets when Zoveli restarts.</p>
+<noscript><p class="privacy-note">Reviews load from the local review API. Enable JavaScript to see them; no data leaves this machine either way.</p></noscript>
+</section>
+${themeSwitcherHTML()}
+</main>
+<script src="/vendor/lenis.min.js" defer></script>
+${themeBootScript(unicornProjectId())}
+<script>
+const REVIEW_LABELS = {
+  'unavailable': 'Unavailable',
+  'insufficient-evidence': 'Insufficient evidence',
+  'healthy': 'Healthy',
+  'attention': 'Needs attention'
+};
+const reviewsSection = document.getElementById('reviews');
+const statusEl = document.getElementById('review-status');
+const messageEl = document.getElementById('review-message');
+const evidenceEl = document.getElementById('review-evidence');
+const findingsEl = document.getElementById('review-findings');
+const refreshBtn = document.getElementById('review-refresh');
+function formatPercent(value) {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  return Math.round(n * 100) + '%';
+}
+function formatMs(value) {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  return (Math.round(n * 100) / 100) + ' ms';
+}
+function setStatus(status, message) {
+  statusEl.setAttribute('data-status', status);
+  statusEl.textContent = REVIEW_LABELS[status] || REVIEW_LABELS.unavailable;
+  messageEl.textContent = message;
+}
+function addRow(term, value) {
+  const dt = document.createElement('dt');
+  dt.textContent = term;
+  const dd = document.createElement('dd');
+  dd.textContent = value;
+  evidenceEl.appendChild(dt);
+  evidenceEl.appendChild(dd);
+}
+function evidenceUnavailable() {
+  evidenceEl.textContent = '';
+  addRow('Sampled calls', 'unavailable');
+  addRow('Failures', 'unavailable');
+  addRow('Sample coverage', 'unavailable');
+  addRow('Average latency', 'unavailable');
+  addRow('Persistence', 'In memory on this machine; resets on restart');
+}
+function fillFindings(review) {
+  findingsEl.textContent = '';
+  const findings = Array.isArray(review.findings) ? review.findings : [];
+  if (findings.length === 0) {
+    const li = document.createElement('li');
+    if (review.status === 'healthy') li.textContent = 'No repeated slow or failing tools in the current sample.';
+    else if (review.status === 'attention') li.textContent = 'No grouped findings; see the failure counts above.';
+    else li.textContent = 'No findings until valid tool-call samples exist.';
+    findingsEl.appendChild(li);
+    return;
+  }
+  findings.forEach((finding) => {
+    if (!finding || typeof finding.tool !== 'string') return;
+    const li = document.createElement('li');
+    const tool = document.createElement('span');
+    tool.className = 'finding-tool';
+    tool.textContent = finding.tool;
+    li.appendChild(tool);
+    li.appendChild(document.createTextNode(
+      ' — ' + String(finding.calls) + ' calls, ' + String(finding.failures) +
+      ' failures, ' + formatPercent(finding.failureRate) + ' failure rate, ' +
+      formatMs(finding.averageMs) + ' average. ' + String(finding.suggestion || '')
+    ));
+    findingsEl.appendChild(li);
+  });
+}
+function renderReview(review) {
+  if (!review || typeof review !== 'object' || !REVIEW_LABELS[review.status]) {
+    renderUnavailable();
+    return;
+  }
+  const message = typeof review.message === 'string' && review.message.trim()
+    ? review.message
+    : 'The review service did not include an explanation; no efficiency conclusion can be drawn.';
+  setStatus(review.status, message);
+  evidenceEl.textContent = '';
+  addRow('Sampled calls', String(review.sampledCalls) + ' of ' + String(review.totalCalls) + ' recorded');
+  addRow('Failures', String(review.sampledFailures) + ' sampled, ' + String(review.totalFailures) + ' reported');
+  addRow('Sample coverage', formatPercent(review.sampleCoverage));
+  addRow('Average latency', formatMs(review.averageMs));
+  addRow('Persistence', 'In memory on this machine; resets on restart');
+  fillFindings(review);
+}
+function renderUnavailable() {
+  setStatus('unavailable', 'Reviews could not be loaded. No efficiency conclusion can be drawn. The trace is in memory and resets when Zoveli restarts.');
+  evidenceUnavailable();
+  findingsEl.textContent = '';
+  const li = document.createElement('li');
+  li.textContent = 'No findings are available until the review service can be reached.';
+  findingsEl.appendChild(li);
+}
+async function loadReview() {
+  refreshBtn.disabled = true;
+  refreshBtn.textContent = 'Refreshing…';
+  reviewsSection.setAttribute('aria-busy', 'true');
+  try {
+    const res = await fetch('/api/reviews', {
+      cache: 'no-store',
+      headers: { 'Accept': 'application/json' }
+    });
+    let data = null;
+    try { data = await res.json(); } catch (err) {}
+    if (!res.ok || !data || data.ok !== true || !data.review) {
+      throw new Error('review unavailable');
+    }
+    renderReview(data.review);
+  } catch (err) {
+    renderUnavailable();
+  } finally {
+    reviewsSection.setAttribute('aria-busy', 'false');
+    refreshBtn.disabled = false;
+    refreshBtn.textContent = 'Refresh review';
+  }
+}
+refreshBtn.addEventListener('click', loadReview);
+loadReview();
+</script>
 </body>
 </html>`);
 }

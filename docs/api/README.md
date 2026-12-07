@@ -113,7 +113,9 @@ Tools are the agent-facing API. Full JSON schemas live in each plugin's `src/ind
 
 - `GET /health` → `{ok, tools}` (tool count; also the Docker/CI readiness probe)
 - `GET /api/onboarding` → `{ok, chat:{ready,provider,model}, math:{ready}, tools}` (first-run readiness)
+- `GET /api/reviews` → `{ok, review}` where `review` is the live self-efficiency result (`status`, evidence counts, findings, `persistence: "in-memory"`, `automaticChanges: false`); sent with `Cache-Control: no-store`. Missing or malformed capability services yield `status: "unavailable"`, never `healthy`.
 - `GET /api/tools` → `[{name, description, plugin}]` (the live tool list)
+- `GET /settings` → Settings page with the Reviews section (same auth gate as `/`)
 - `POST /api/chat {message}` → `{ok, verified, reply, model, provider, local}` (50k-char cap; per-IP rate limit)
 - `POST /api/run {tool, args}` → `{ok, result}` on success, `{ok:false, error}` when the tool throws (unknown tools included); malformed bodies get 400
 - `GET /login`, `POST /api/auth/request`, `POST /api/auth/verify`, `GET /api/auth/me`, `POST /api/auth/logout` (passwordless email OTP)

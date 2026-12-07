@@ -215,6 +215,61 @@ test.describe('Web Application', () => {
     );
   });
 
+  test('reviews API reports an honest bounded status', async ({ request }) => {
+    const res = await request.get('/api/reviews');
+    expect(res.ok()).toBeTruthy();
+    // A review is live evidence, never a cached verdict.
+    expect(res.headers()['cache-control']).toBe('no-store');
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    const review = body.review;
+    expect(['unavailable', 'insufficient-evidence', 'healthy', 'attention']).toContain(
+      review.status
+    );
+    expect(review.scope).toBe('recent-tool-calls');
+    expect(review.persistence).toBe('in-memory');
+    expect(review.automaticChanges).toBe(false);
+    expect(typeof review.message).toBe('string');
+    expect(review.message.length).toBeGreaterThan(0);
+    expect(Array.isArray(review.findings)).toBe(true);
+    expect(review.sampledCalls).toBeGreaterThanOrEqual(0);
+    expect(review.totalCalls).toBeGreaterThanOrEqual(review.sampledCalls);
+    expect(review.sampleCoverage).toBeGreaterThanOrEqual(0);
+    expect(review.sampleCoverage).toBeLessThanOrEqual(1);
+  });
+
+  test('settings page shows live reviews and refreshes them', async ({ page }) => {
+    await page.goto('/settings');
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await expect(page.locator('#reviews')).toBeVisible();
+
+    const status = page.getByTestId('review-status');
+    await expect(status).toHaveAttribute(
+      'data-status',
+      /^(unavailable|insufficient-evidence|healthy|attention)$/
+    );
+    await expect(page.getByTestId('review-message')).not.toBeEmpty();
+    await expect(page.getByTestId('review-evidence').locator('dt')).toHaveCount(5);
+    await expect(page.getByTestId('review-findings').locator('li').first()).toBeVisible();
+    await expect(page.getByTestId('review-privacy')).toContainText('latest 200 tool calls');
+
+    await page.getByTestId('review-refresh').click();
+    await expect(page.getByTestId('review-refresh')).toHaveText('Refresh review');
+    await expect(status).toHaveAttribute(
+      'data-status',
+      /^(unavailable|insufficient-evidence|healthy|attention)$/
+    );
+  });
+
+  test('homepage links to the settings reviews section', async ({ page }) => {
+    await page.goto('/');
+    const link = page.getByTestId('settings-reviews-link');
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(page).toHaveURL(/\/settings#reviews$/);
+    await expect(page.getByRole('heading', { level: 2, name: 'Reviews' })).toBeVisible();
+  });
+
   test('chat shows model source, links, and clears local history', async ({ page }) => {
     await page.goto('/');
     await page.fill('[data-testid="chat-input"]', '2+2');

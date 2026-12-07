@@ -11,6 +11,12 @@ the new section **before** running `pnpm release:check --release`.
 
 ### Added
 
+- Add a **Settings → Reviews** page and a read-only `GET /api/reviews`
+  endpoint that render the live self-efficiency review, linked from the
+  homepage. Opening or refreshing the view reads the existing in-memory trace
+  through `capability.reviewEfficiency()` without recording an extra tool call.
+  A missing, disabled or malformed review service shows `unavailable`, never
+  `healthy`, and the API is sent with `Cache-Control: no-store`.
 - `zoveli mcp` and the `zoveli-mcp` bin start a local stdio MCP server that
   boots the host in-process, so MCP clients no longer need the desktop server
   on `127.0.0.1:8080`. The legacy bridge remains available.

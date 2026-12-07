@@ -27,6 +27,27 @@ test.describe('Web accessibility', () => {
     await expect(page).toHaveURL(/#main$/);
   });
 
+  test('settings reviews expose landmarks, a labeled refresh, and a live status', async ({
+    page,
+  }) => {
+    await page.goto('/settings');
+    await expect(page.getByRole('main')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Reviews' })).toBeVisible();
+
+    const status = page.getByTestId('review-status');
+    await expect(status).toHaveAttribute('role', 'status');
+    await expect(status).toHaveAttribute('aria-live', 'polite');
+    await expect(page.getByRole('button', { name: 'Refresh review' })).toBeVisible();
+    await expect(page.getByTestId('review-privacy')).toContainText('Nothing is written to disk');
+
+    const skip = page.getByRole('link', { name: 'Skip to reviews' });
+    await skip.focus();
+    await expect(skip).toBeFocused();
+    await skip.press('Enter');
+    await expect(page).toHaveURL(/#reviews$/);
+  });
+
   test('reports a failed request, restores the composer, and does not persist the error', async ({
     page,
   }) => {

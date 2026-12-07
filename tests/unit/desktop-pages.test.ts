@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { renderHomePage, renderLoginPage } from '../../apps/desktop/src/server/pages';
+import {
+  renderHomePage,
+  renderLoginPage,
+  renderSettingsPage,
+} from '../../apps/desktop/src/server/pages';
 
 describe('desktop pages', () => {
   it('renders the chat shell with startup onboarding markup', () => {
@@ -15,6 +19,10 @@ describe('desktop pages', () => {
     expect(page).toContain('data-testid="onboarding"');
     expect(page).toContain('/vendor/lenis.min.js');
     expect(page).toContain('data-testid="theme-switcher"');
+    // The homepage notes where live reviews live.
+    expect(page).toContain('data-testid="reviews-note"');
+    expect(page).toContain('href="/settings#reviews"');
+    expect(page).toContain('data-testid="settings-reviews-link"');
   });
 
   it('renders and caches the login page', () => {
@@ -25,5 +33,25 @@ describe('desktop pages', () => {
     expect(page).toContain('data-testid="login-code"');
     expect(page).toContain('/vendor/lenis.min.js');
     expect(page).toContain('data-testid="theme-switcher"');
+  });
+
+  it('renders and caches the settings reviews page', () => {
+    const page = renderSettingsPage();
+    expect(renderSettingsPage()).toBe(page);
+    expect(page).toContain('<title>Zoveli AI — settings</title>');
+    expect(page).toContain('id="reviews"');
+    expect(page).toContain('data-testid="review-status"');
+    expect(page).toContain('data-testid="review-message"');
+    expect(page).toContain('data-testid="review-evidence"');
+    expect(page).toContain('data-testid="review-findings"');
+    expect(page).toContain('data-testid="review-refresh"');
+    expect(page).toContain('data-testid="review-privacy"');
+    expect(page).toContain('/api/reviews');
+    expect(page).toContain('latest 200 tool calls');
+    expect(page).toContain('data-testid="back-to-chat"');
+    expect(page).toContain('data-testid="theme-switcher"');
+    // Loading is not a health claim.
+    expect(page).toContain('data-status="loading"');
+    expect(page).not.toMatch(/id="review-status"[^>]*data-status="healthy"/);
   });
 });
