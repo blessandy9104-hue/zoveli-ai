@@ -15,7 +15,7 @@ Everything the default boot path needs: `apps/desktop` and `apps/cli` →
 
 `host`, `math-intelligence`, `math-domains`, `memory-store`, `languages`,
 `sysinfo`, `scheduler`, `secscan`, `health`, `graph`, `docgen`,
-`code-analysis`, `capability`, `persona`, `webresearch`,
+`code-analysis`, `capability`, `persona`, `soul`, `webresearch`,
 `diagnostics`, `auth` (desktop only), `shim-dsh-core` (authoring shim),
 `apps/cli`, `apps/desktop`. `guard` is optional and only useful with a custom
 `shell_exec`.
@@ -33,6 +33,11 @@ Rules for core:
   Applying a suggestion needs user approval, tests and review; persistent JSONL
   tracing stays opt-in via `ZOVELI_TRACE_LOG`. See
   [ADR 008](adr/008-self-efficiency.md).
+- The soul plugin carries the constructed constitution, creed, and voice, and
+  provides an explicit approval gate for irreversible, external, or
+  self-improvement actions. The model can request approval; only a human
+  surface (`/approve` or `/deny`) can decide. See
+  [ADR 010](adr/010-constructed-soul.md).
 - Changes should include tests; breaking changes need an ADR entry.
 - New packages start as experimental — promotion to core needs an ADR
   and maintainer sign-off.

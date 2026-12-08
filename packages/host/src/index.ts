@@ -17,6 +17,7 @@ import { zoveliCodeAnalysis } from '@zoveli/code-analysis';
 import { zoveliCapability } from '@zoveli/capability';
 import { zoveliGuard } from '@zoveli/guard';
 import { zoveliPersona } from '@zoveli/persona';
+import { zoveliSoul } from '@zoveli/soul';
 import { zoveliWebResearch } from '@zoveli/webresearch';
 import { zoveliDiagnostics } from '@zoveli/diagnostics';
 import { zoveliDailyBrief } from '@zoveli/daily-brief';
@@ -51,6 +52,7 @@ export const defaultPlugins = [
   zoveliDocgen,
   zoveliCodeAnalysis,
   zoveliCapability,
+  zoveliSoul,
   zoveliPersona,
   zoveliWebResearch,
   zoveliDiagnostics,

@@ -19,9 +19,9 @@ are core (stable, semver-minded) vs experimental (opt-in, may change).
 ```
 User (CLI / Desktop)
   → zoveli host (minimal plugin context)
-    → zoveli plugins (23 packages; 26 mounted by default, 3 opt-in)
+    → zoveli plugins (24 packages; 27 mounted by default, 3 opt-in)
       → capabilities (live tool inventory → registry → adaptation)
-      → tools (58 live by default; desktop adds 2 auth tools)
+      → tools (64 live by default; desktop adds 2 auth tools)
       → chat history (in-memory, bounded per session)
       → local systems (mathcore binary, SQLite store, vault FS, optional LLM API)
 ```
@@ -35,13 +35,13 @@ User (CLI / Desktop)
 | Memory | `memory-store` (SQLite FTS5 + vault export mirror; owns the `memory`/`search` services and tools) |
 | Capabilities | `capability`, `languages`, `docgen`, `code-analysis`, `health`, `graph`, `scheduler`, `sysinfo` |
 | Safety | `secscan` by default; `guard` is opt-in for custom shell tools; `auth` is desktop-only and optional |
-| Interaction | `persona` (switchable friend/tutor/engineer/coach), `webresearch` (guarded fetch + search), `diagnostics` |
+| Interaction | `persona` (switchable friend/tutor/engineer/coach), `soul` (constructed constitution, creed, voice, and approval gate), `webresearch` (guarded fetch + search), `diagnostics` |
 | Daily brief | `daily-brief` is opt-in (`ZOVELI_PLUGINS=zoveli-daily-brief`); local date/time/greeting tool, no network |
 | Intelligence | `intelligence-plugin` is opt-in (`ZOVELI_PLUGINS=zoveli-intelligence`); governed documents, market interpretation, planning, preferences, and a local audit chain |
 
-The host's `defaultPlugins` (26) are: math-intelligence, the 12 math
+The host's `defaultPlugins` (27) are: math-intelligence, the 12 math
 specialists, memory-store, languages, sysinfo, scheduler, secscan, health,
-graph, docgen, code-analysis, capability, persona, webresearch and
+graph, docgen, code-analysis, capability, persona, soul, webresearch and
 diagnostics. `core` remains a prompt/version library and is not mounted;
 `guard` is available through
 `ZOVELI_PLUGINS=zoveli-guard` for custom shell tools, `daily-brief` through
@@ -58,6 +58,7 @@ and never change the default surface.
 - **Intelligence (opt-in):** agent tools → one governor → deterministic domain (`documents`, `market`, `planning`, `preferences`) → evidence and verification level → hash-chained receipt. Document roots are allowlisted via `ZOVELI_INTEL_ROOTS`; state lives under `ZOVELI_INTEL_DATA_DIR` (default `~/.zoveli/intelligence`). The governor is created on first use, so a broken store cannot block host startup.
 - **Languages:** `language_detect` → `language_analyze`/`lint` → `language_format` → `language_run_tests`; tooling guide via `language_get_tooling`.
 - **Functional self-model:** `self_model` / the `self-model` service → live `tool-inventory`, `capability`, `memory-store`, `math-intelligence`, `persona`, and `host-efficiency` services → JSON or Markdown snapshot. It is read-only, asserts only mounted abilities, uses `null` for missing services, and is explicitly not a consciousness claim.
+- **Soul and approvals:** the `soul` plugin injects the constitution, creed, and voice into the agent prompt and provides a scoped approval gate. The model may call `soul_approval_request`; only a human surface (`/approve` or `/deny` in the CLI, or a host UI) can decide it. Approved requests are single-use, expiring, scope-checked, and consumed before the action. The layer is software policy, not a consciousness claim.
 
 ## Profiles and runtime
 

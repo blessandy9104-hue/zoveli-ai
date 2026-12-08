@@ -11,7 +11,7 @@
 |---|---|
 | Price | Free forever, MIT licensed |
 | Where it runs | **Your machine** (CLI, web UI, desktop, Docker) |
-| Offline | **Yes for local tools** — 60 default tools; web research needs network |
+| Offline | **Yes for local tools** — 64 default tools; web research needs network |
 | Your data | **Never leaves home**; SQLite store you own (+ Markdown mirror); **never trained on** |
 | Math answers | **Verified or withheld** (mathcore: independent methods must agree + sealed certificate; governed specialists memorize proofs) |
 | Model lock-in | None — any API key, any compatible base (incl. local Ollama or llama.cpp/LM Studio/vLLM), or tools-only |
@@ -75,7 +75,7 @@ that exist today.
 - Exact computation (homework, engineering, finance) where a confident wrong
   answer is worse than no answer — `/math` and `/check` give VERIFIED/MATCH/MISMATCH.
 - Planes, labs, and locked-down networks — the local tool loop works offline.
-- Tinkerers: 23 packages, a plugin surface, and an HTTP API you can extend in an afternoon.
+- Tinkerers: 24 packages, a plugin surface, and an HTTP API you can extend in an afternoon.
 
 ## Sovereign distribution
 
@@ -101,7 +101,7 @@ and Gatekeeper steps, checksum verification, and troubleshooting.
 
 **Does Zoveli need a chat model to work?**
 No. Chat is an optional adapter; the core — verified math, SQLite memory,
-sysinfo, scheduler, 23 packages — runs with no model; local tools need no network.
+sysinfo, scheduler, 24 packages — runs with no model; local tools need no network.
 
 **What does "verified math" mean?**
 Every computation runs through independent methods (e.g. symbolic solve +

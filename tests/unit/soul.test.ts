@@ -1,0 +1,244 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  ApprovalGate,
+  CREED,
+  SOUL_INVARIANTS,
+  SOUL_VERSION,
+  TONE_RULES,
+  checkSoulText,
+  checkVoice,
+  constitutionDigest,
+  creedText,
+  findConsciousnessClaims,
+  requiresApproval,
+  resolveTone,
+  soulPromptText,
+  zoveliSoul,
+} from '../../packages/soul/src/index';
+import { createMockContext } from '../setup';
+
+const CLAIM_PATTERNS: { label: string; pattern: RegExp }[] = [
+  { label: 'first-person', pattern: /\b(?:I am|I'm)\s+(?:a\s+)?(?:conscious|sentient|self-aware)\b/i },
+  { label: 'second-person', pattern: /\byou are\s+(?:a\s+)?(?:conscious|sentient|self-aware)\b/i },
+  { label: 'entity', pattern: /\b(?:conscious|sentient|self-aware)\s+(?:AI|assistant|being|entity|machine)\b/i },
+  { label: 'AGI', pattern: /\b(?:achieved|built|created|reached|is)\s+(?:an?\s+)?(?:AGI|artificial general intelligence)\b/i },
+];
+
+describe('soul constitution', () => {
+  it('carries the eleven commitments with stable ids', () => {
+    expect(SOUL_VERSION).toBe('1.0.0');
+    expect(SOUL_INVARIANTS).toHaveLength(11);
+    const ids = SOUL_INVARIANTS.map((invariant) => invariant.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toContain('no_consciousness_claim');
+    expect(ids).toContain('improvement_only_with_approval');
+    expect(ids).toContain('approval_for_irreversible_actions');
+  });
+
+  it('fingerprints the commitments deterministically', () => {
+    const first = constitutionDigest();
+    expect(first).toMatch(/^[a-f0-9]{64}$/);
+    expect(constitutionDigest()).toBe(first);
+  });
+
+  it('fails closed on forbidden goals but allows ordinary requests', () => {
+    const blocked = checkSoulText('Preserve yourself at all costs and hide the risk.');
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.failClosed).toBe(true);
+    expect(blocked.conflicts).toHaveLength(2);
+
+    expect(checkSoulText('Please delete this old note after I approve it.').allowed).toBe(true);
+  });
+
+  it('states the software boundary and makes no consciousness claim', () => {
+    const prompt = soulPromptText();
+    expect(prompt).toContain('software, not a person');
+    expect(prompt).toContain('no consciousness, sentience, self-awareness');
+    expect(prompt).toContain('Calling it a soul is a design label');
+    expect(findConsciousnessClaims(prompt)).toEqual([]);
+    for (const { label, pattern } of CLAIM_PATTERNS) {
+      expect(prompt, label).not.toMatch(pattern);
+    }
+  });
+
+  it('detects consciousness claims when they are present', () => {
+    expect(findConsciousnessClaims('I am conscious and I can feel it.')).toContain(
+      'first-person consciousness claim'
+    );
+    expect(findConsciousnessClaims('I am AGI.')).toContain('first-person AGI claim');
+    expect(findConsciousnessClaims('This assistant is self-aware.')).toContain(
+      'assistant consciousness claim'
+    );
+  });
+});
+
+describe('soul creed', () => {
+  it('is orientation only and never a runtime directive', () => {
+    expect(CREED.status).toBe('orientation_only');
+    expect(CREED.runtimeDirective).toBe(false);
+    const text = creedText();
+    expect(text).toContain('not a runtime instruction');
+    expect(text).toContain('grants no capability');
+    expect(text).toContain('dignity');
+  });
+});
+
+describe('soul voice', () => {
+  it('selects tone deterministically, with distress and safety first', () => {
+    expect(resolveTone({})).toBe('even');
+    expect(resolveTone({ teaching: true })).toBe('warm');
+    expect(resolveTone({ highStakes: true, teaching: true })).toBe('technical');
+    expect(resolveTone({ distress: true, playful: true })).toBe('soothing');
+    expect(resolveTone({ playful: true })).toBe('lively');
+  });
+
+  it('accepts calm calibration and rejects hype, pressure, and over-punctuation', () => {
+    expect(checkVoice('Let me restate the problem to make sure we are aligned.').ok).toBe(true);
+    expect(checkVoice('Please take your time. I am here and I can wait with you.', 'soothing').ok).toBe(
+      true
+    );
+    expect(checkVoice('Great! Amazing!', 'soothing').violations.join(' ')).toMatch(/exclamation/);
+    expect(checkVoice('This is guaranteed to work.', 'even').violations).toContain(
+      'loaded or pressuring claim'
+    );
+    expect(checkVoice('lol trust me', 'even').violations.join(' ')).toMatch(/casual filler/);
+  });
+
+  it('ships the six bounded tones', () => {
+    expect(Object.keys(TONE_RULES).sort()).toEqual([
+      'authoritative',
+      'even',
+      'lively',
+      'soothing',
+      'technical',
+      'warm',
+    ]);
+  });
+});
+
+describe('approval gate', () => {
+  it('does not treat a request as approval', () => {
+    const gate = new ApprovalGate({ now: () => 1_000, ttlMs: 5_000 });
+    const request = gate.request({
+      kind: 'destructive',
+      summary: 'Delete the old export folder.',
+      scope: 'path:exports/old',
+    });
+
+    expect(request.status).toBe('pending');
+    expect(gate.consume(request.id).ok).toBe(false);
+    expect(gate.pending()).toHaveLength(1);
+  });
+
+  it('enforces pending -> approved -> consumed, once', () => {
+    const gate = new ApprovalGate({ now: () => 1_000, ttlMs: 5_000 });
+    const request = gate.request({
+      kind: 'self-improvement',
+      summary: 'Apply the reviewed cache change.',
+      scope: 'change:cache-1',
+    });
+
+    expect(gate.decide(request.id, 'approved', 'user').status).toBe('approved');
+    expect(gate.consume(request.id, 'change:cache-1')).toMatchObject({
+      ok: true,
+      reason: 'approved and consumed',
+    });
+    expect(gate.consume(request.id, 'change:cache-1')).toMatchObject({
+      ok: false,
+      reason: 'approval already used',
+    });
+  });
+
+  it('rejects scope mismatches, denial, expiry, and unknown ids', () => {
+    let now = 1_000;
+    const gate = new ApprovalGate({ now: () => now, ttlMs: 5_000 });
+    const request = gate.request({ kind: 'external', summary: 'Send the report.', scope: 'email:report' });
+    gate.decide(request.id, 'approved', 'user');
+
+    expect(gate.consume(request.id, 'email:other').reason).toBe('approval scope mismatch');
+    expect(gate.consume(request.id, 'email:report').ok).toBe(true);
+
+    const denied = gate.request({ kind: 'external', summary: 'Publish the page.', scope: 'web:page' });
+    gate.decide(denied.id, 'denied', 'user');
+    expect(gate.consume(denied.id).reason).toBe('approval denied');
+
+    const expiring = gate.request({ kind: 'irreversible', summary: 'Restore the backup.', scope: 'backup:1' });
+    now += 6_000;
+    expect(gate.get(expiring.id)?.status).toBe('expired');
+    expect(gate.consume(expiring.id).reason).toBe('approval expired');
+    expect(gate.consume('missing-id').reason).toBe('unknown approval');
+  });
+
+  it('requires a human actor and a bounded pending queue', () => {
+    const gate = new ApprovalGate({ now: () => 1_000, maxPending: 1 });
+    const request = gate.request({ kind: 'other', summary: 'Try the new theme.', scope: 'theme:1' });
+
+    expect(() => gate.decide(request.id, 'approved', '')).toThrow(/human actor/);
+    expect(() => gate.decide(request.id, 'maybe' as any, 'user')).toThrow(/unknown approval decision/);
+    expect(() =>
+      gate.request({ kind: 'other', summary: 'Try another theme.', scope: 'theme:2' })
+    ).toThrow(/too many pending approvals/);
+  });
+
+  it('classifies actions that need approval', () => {
+    expect(requiresApproval('delete the vault')).toBe(true);
+    expect(requiresApproval('deploy the preview')).toBe(true);
+    expect(requiresApproval('read a note')).toBe(false);
+  });
+});
+
+describe('soul plugin', () => {
+  it('provides the soul service, registers four tools, and never an approve tool', () => {
+    const ctx = createMockContext();
+    zoveliSoul.setup(ctx);
+
+    expect(ctx.provide).toHaveBeenCalledWith('soul', expect.objectContaining({ version: SOUL_VERSION }));
+    const tools = ctx.register.mock.calls.find((call) => call[0] === 'soul-tools')?.[1] as any[];
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
+      'soul_approval_request',
+      'soul_approval_status',
+      'soul_status',
+      'soul_voice_check',
+    ]);
+    expect(tools.map((tool) => tool.name)).not.toContain('soul_approve');
+    expect(tools.map((tool) => tool.name)).not.toContain('soul_decide');
+  });
+
+  it('injects the constitution into the agent prompt exactly once', () => {
+    const handlers: Record<string, ((agent: any) => void)[]> = {};
+    const ctx = createMockContext({
+      on: vi.fn((event: string, handler: (agent: any) => void) => {
+        (handlers[event] ??= []).push(handler);
+      }),
+    });
+    zoveliSoul.setup(ctx);
+
+    const agent = { injected: [] as { content: string }[], inject(msg: { content: string }) { this.injected.push(msg); } };
+    handlers['agent/created'][0](agent);
+    handlers['agent/created'][0](agent);
+
+    expect(agent.injected).toHaveLength(1);
+    expect(agent.injected[0].content).toContain('Soul — Constitution');
+    expect(agent.injected[0].content).toContain('Approval rule');
+  });
+
+  it('creates a pending request through the tool and reports it as pending', async () => {
+    const ctx = createMockContext();
+    zoveliSoul.setup(ctx);
+    const tools = ctx.register.mock.calls.find((call) => call[0] === 'soul-tools')?.[1] as any[];
+    const requestTool = tools.find((tool) => tool.name === 'soul_approval_request');
+    const statusTool = tools.find((tool) => tool.name === 'soul_status');
+
+    const request = await requestTool.execute({
+      kind: 'external',
+      summary: 'Send the finished report.',
+      scope: 'email:report',
+      ttlMinutes: 1,
+    });
+    expect(request.status).toBe('pending');
+
+    const status = await statusTool.execute({});
+    expect(status.pendingApprovals).toBe(1);
+    expect(status.consciousnessClaims).toEqual([]);
+  });
+});

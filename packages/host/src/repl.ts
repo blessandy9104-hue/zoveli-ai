@@ -84,6 +84,11 @@ const HELP = `zoveli commands:
   /sys                  host snapshot (OS/CPU/RAM/disk/GPU)
   /caps                 capability summary
   /persona [name]       show or switch persona (friend, tutor, engineer, coach)
+  /soul                 show the constructed soul: constitution, boundaries, pending approvals
+  /voice <text>         check a draft reply against the voice rules
+  /approvals            list pending approval requests
+  /approve <id>         approve a pending request (your decision, not the model's)
+  /deny <id>            deny a pending request
   /quit                 exit
 Anything else: chat (any API key, or free local Ollama) or math when it looks like math.`;
 
@@ -245,6 +250,55 @@ export async function runRepl(host: ZoveliHost, agent: { systemSections: string[
           }
         } catch {
           console.log('personas unavailable in this profile (choose friend, tutor, engineer, or coach)');
+        }
+      } else if (text === '/soul') {
+        try {
+          const soul = (await host.runTool('soul_status', {})) as any;
+          console.log(`soul: v${soul.version} (${String(soul.digest).slice(0, 12)})`);
+          console.log(`pending approvals: ${soul.pendingApprovals}`);
+          for (const boundary of soul.boundaries ?? []) console.log(`  - ${boundary}`);
+        } catch {
+          console.log('soul layer unavailable in this profile');
+        }
+      } else if (text === '/voice' || text.startsWith('/voice ')) {
+        const draft = text.slice('/voice'.length).trim();
+        if (!draft) {
+          console.log('usage: /voice <draft reply>');
+        } else {
+          const result = (await host.runTool('soul_voice_check', { text: draft })) as any;
+          console.log(result.ok ? `voice: ok (${result.tone})` : `voice issues: ${result.violations.join('; ')}`);
+        }
+      } else if (text === '/approvals') {
+        const soul = host.ctx.get?.('soul') as any;
+        if (!soul?.approvals) {
+          console.log('approval gate unavailable in this profile');
+        } else {
+          const pending = soul.approvals.pending();
+          if (pending.length === 0) console.log('no pending approvals');
+          for (const request of pending) {
+            console.log(`- ${request.id} [${request.kind}] ${request.summary}`);
+          }
+        }
+      } else if (
+        text === '/approve' ||
+        text === '/deny' ||
+        text.startsWith('/approve ') ||
+        text.startsWith('/deny ')
+      ) {
+        const approve = text === '/approve' || text.startsWith('/approve ');
+        const id = text.slice(approve ? '/approve'.length : '/deny'.length).trim();
+        const soul = host.ctx.get?.('soul') as any;
+        if (!soul?.approvals) {
+          console.log('approval gate unavailable in this profile');
+        } else if (!id) {
+          console.log(`usage: /${approve ? 'approve' : 'deny'} <id>`);
+        } else {
+          try {
+            const decided = soul.approvals.decide(id, approve ? 'approved' : 'denied', 'user');
+            console.log(`${decided.status}: ${decided.id}`);
+          } catch (error) {
+            console.log(`approval failed: ${(error as Error).message}`);
+          }
         }
       } else if (text === '/sys') {
         console.log(JSON.stringify(await host.runTool('sysinfo_snapshot', {}), null, 2).slice(0, 2000));

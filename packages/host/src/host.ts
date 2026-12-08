@@ -68,7 +68,7 @@ export class ZoveliHost {
   // Cached tool list + name map. Registrations are append-only during
   // mount; any register() call invalidates the cache. Tools are static
   // post-boot, so /health, /api/tools and every chat turn reuse it
-  // instead of rebuilding + sorting ~60 tools per call.
+  // instead of rebuilding + sorting ~64 tools per call.
   private toolsCache: HostTool[] | null = null;
   private toolMap = new Map<string, HostTool>();
   private trace: ToolCallTrace[] = [];

@@ -34,6 +34,7 @@
     { "path": "./packages/sysinfo" },
     { "path": "./packages/host" },
     { "path": "./packages/persona" },
+    { "path": "./packages/soul" },
     { "path": "./packages/guard" },
     { "path": "./packages/webresearch" },
     { "path": "./packages/auth" },

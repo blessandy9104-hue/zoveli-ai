@@ -125,7 +125,7 @@ describe('ZOVELI_PLUGINS selection', () => {
     expect(names).toContain('zoveli-memory-store');
     expect(names).not.toContain('zoveli-core');
     expect(names).not.toContain('zoveli-guard');
-    expect(names).toHaveLength(26);
+    expect(names).toHaveLength(27);
     expect(resolvePlugins({ ZOVELI_PLUGINS: 'zoveli-guard' }).map((p) => p.name)).toContain(
       'zoveli-guard'
     );
@@ -195,7 +195,7 @@ describe('ZOVELI_DISABLE_PLUGINS selection', () => {
       (plugin) => plugin.name
     );
     expect(names).not.toContain('zoveli-memory-store');
-    expect(names).toHaveLength(25);
+    expect(names).toHaveLength(26);
     expect(() => resolvePlugins({ ZOVELI_DISABLE_PLUGINS: 'zoveli-nope' })).toThrow(
       /unknown plugin\(s\) to disable/
     );

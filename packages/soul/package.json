@@ -1,0 +1,27 @@
+{
+  "name": "@zoveli/soul",
+  "version": "0.1.7",
+  "description": "Constructed soul layer: constitution, creed, voice, and approval gate",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "test": "vitest run",
+    "lint": "oxlint",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-core": "workspace:*"
+  },
+  "devDependencies": {
+    "tsdown": "^0.23.7",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "oxlint": "catalog:",
+    "@types/node": "^24.0.0"
+  },
+  "engines": {
+    "node": ">=22.16.0"
+  }
+}

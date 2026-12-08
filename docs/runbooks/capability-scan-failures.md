@@ -14,8 +14,8 @@ list rather than inventing capabilities.
 ## Diagnosis
 
 ### 1. Check the live tool list
-In the CLI, run `/tools`. It should show 60 default tools. The desktop mounts
-two auth tools on top, so `GET /api/tools` returns 62 as JSON.
+In the CLI, run `/tools`. It should show 64 default tools. The desktop mounts
+two auth tools on top, so `GET /api/tools` returns 66 as JSON.
 
 ### 2. Scan and inspect
 ```text
@@ -32,7 +32,7 @@ plugin.
 node --input-type=module -e "import { defaultPlugins } from './packages/host/dist/index.js'; console.log(defaultPlugins.map(p=>p.name).join('\n'))"
 ```
 
-Expected: 26 plugins. If a plugin is missing, check `defaultPlugins` and
+Expected: 27 plugins. If a plugin is missing, check `defaultPlugins` and
 `ZOVELI_PLUGINS`. `guard` is opt-in and is not part of the default set.
 
 ### 4. Check the host inventory service

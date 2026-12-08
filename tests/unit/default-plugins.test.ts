@@ -5,7 +5,7 @@ describe('default plugin surface', () => {
   it('mounts only the canonical owning plugins', () => {
     const names = defaultPlugins.map((plugin) => plugin.name);
 
-    expect(defaultPlugins).toHaveLength(26);
+    expect(defaultPlugins).toHaveLength(27);
     expect(names).not.toContain('zoveli-guard');
     expect(names).toContain('zoveli-math-intelligence');
     expect(names).toContain('zoveli-memory-store');

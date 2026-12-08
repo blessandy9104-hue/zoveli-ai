@@ -33,7 +33,7 @@ describe.skipIf(!READY)('zoveli plugins', () => {
   it('lists the default and optional plugin surface', () => {
     const run = runCli(['plugins']);
     expect(run.status).toBe(0);
-    expect(run.stdout).toContain('26 enabled, 3 opt-in, 0 disabled');
+    expect(run.stdout).toContain('27 enabled, 3 opt-in, 0 disabled');
     expect(run.stdout).toContain('zoveli-memory-store');
     expect(run.stdout).toContain('zoveli-guard');
     expect(run.stdout).toContain('zoveli-daily-brief');
@@ -47,7 +47,7 @@ describe.skipIf(!READY)('zoveli plugins', () => {
     });
     expect(run.status).toBe(0);
     const report = JSON.parse(run.stdout);
-    expect(report.enabled).toBe(25);
+    expect(report.enabled).toBe(26);
     expect(report.disabled).toBe(1);
     expect(report.plugins).toEqual(
       expect.arrayContaining([

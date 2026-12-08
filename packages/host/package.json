@@ -55,6 +55,7 @@
     "@zoveli/capability": "workspace:*",
     "@zoveli/guard": "workspace:*",
     "@zoveli/persona": "workspace:*",
+    "@zoveli/soul": "workspace:*",
     "@zoveli/webresearch": "workspace:*",
     "@zoveli/diagnostics": "workspace:*",
     "@zoveli/daily-brief": "workspace:*",
