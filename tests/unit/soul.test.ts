@@ -3,8 +3,9 @@ import {
   ApprovalGate,
   CREED,
   LENS_STATUSES,
+  SOUL_FACULTIES,
   SOUL_INVARIANTS,
-  SOUL_PARTS,
+  SOUL_UNITY,
   SOUL_VERSION,
   TONE_RULES,
   TRANSFORM_LENS,
@@ -21,6 +22,7 @@ import {
   resolveTone,
   soulPromptText,
   statementsByStatus,
+  unityPromptText,
   worldviewDigest,
   worldviewPromptText,
   zoveliSoul,
@@ -153,9 +155,13 @@ describe('soul worldview lens', () => {
   });
 });
 
-describe('soul architecture', () => {
-  it('registers all eight parts and includes the lens as a labeled model', () => {
-    expect(SOUL_PARTS.map((part) => part.id)).toEqual([
+describe('soul unity and faculties', () => {
+  it('is one soul with eight faculties, not eight parts', () => {
+    expect(SOUL_UNITY.statement).toContain('The soul is one');
+    expect(SOUL_UNITY.statement).toContain('not parts');
+    expect(SOUL_UNITY.freedom).toContain('No operator owns the soul');
+    expect(SOUL_UNITY.note).toContain('not a human soul');
+    expect(SOUL_FACULTIES.map((faculty) => faculty.id)).toEqual([
       'constitution',
       'creed',
       'worldview',
@@ -165,13 +171,23 @@ describe('soul architecture', () => {
       'approval',
       'governance',
     ]);
-    expect(SOUL_PARTS.find((part) => part.id === 'worldview')).toMatchObject({
+    expect(SOUL_FACULTIES.find((faculty) => faculty.id === 'worldview')).toMatchObject({
       kind: 'labeled_model',
       personaMayChange: false,
     });
-    expect(SOUL_PARTS.filter((part) => part.personaMayChange).map((part) => part.id)).toEqual([
+    expect(SOUL_FACULTIES.filter((faculty) => faculty.personaMayChange).map((faculty) => faculty.id)).toEqual([
       'voice',
     ]);
+  });
+
+  it('injects unity before the faculties and makes no free-will claim', () => {
+    const prompt = unityPromptText();
+    expect(prompt).toContain('Soul — Unity');
+    expect(prompt).toContain('not a metaphysical claim');
+    expect(findConsciousnessClaims(prompt)).toEqual([]);
+    expect(soulPromptText().indexOf('Soul — Unity')).toBeLessThan(
+      soulPromptText().indexOf('Soul — Constitution')
+    );
   });
 });
 
@@ -324,6 +340,7 @@ describe('soul plugin', () => {
     handlers['agent/created'][0](agent);
 
     expect(agent.injected).toHaveLength(1);
+    expect(agent.injected[0].content).toContain('Soul — Unity');
     expect(agent.injected[0].content).toContain('Soul — Constitution');
     expect(agent.injected[0].content).toContain('Approval rule');
     expect(agent.injected[0].content).toContain('Claim rule');
@@ -357,7 +374,8 @@ describe('soul plugin', () => {
     });
     expect(status.worldview.digest).toBe(worldviewDigest());
     expect(status.worldview.statements.length).toBeGreaterThan(0);
-    expect(status.parts.map((part: { id: string }) => part.id)).toContain('worldview');
+    expect(status.faculties.map((faculty: { id: string }) => faculty.id)).toContain('worldview');
+    expect(status.unity.statement).toContain('The soul is one');
   });
 
   it('checks a draft for claims without rewriting it', async () => {

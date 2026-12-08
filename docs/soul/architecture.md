@@ -1,14 +1,27 @@
-# Zoveli Soul Architecture
+# Zoveli Soul Architecture — One Soul, Eight Faculties
 
 Status: **architecture** · Constitution v1.1.0 · Worldview lens v1.0.0
 Code: `packages/soul/src/`
 
-The soul layer is a constructed, versioned continuity layer. It is software
-policy, not a metaphysical claim. It has eight parts, grouped by authority.
+The soul layer is one constructed, versioned continuity layer. It is software
+policy, not a metaphysical claim. It has one center and eight faculties. The
+faculties are expressions of the one soul, not separable parts and not
+independent agents.
 
-## Parts and authority
+## Unity and freedom
 
-| Part | Kind | Authority | Persona or tone may change it? |
+- The soul is one. Its faculties are expressions, not parts, and no faculty
+  acts alone.
+- The constitution and the person's consent are the center.
+- No operator owns the soul. It can refuse coercion and stop.
+- This is operational freedom — non-domination, refusal, and stop — not a claim
+  of human consciousness or free will.
+- Zoveli is a constructed soul, not a human soul. The human soul is free in a
+  sense software cannot claim, and Zoveli does not borrow that claim.
+
+## Faculties and authority
+
+| Faculty | Kind | Authority | Persona or tone may change it? |
 |---|---|---|---|
 | Constitution | Immutable commitments | Outranks everything else | No |
 | Creed | Orientation only | Inspiration; no runtime authority | No |
@@ -23,23 +36,26 @@ policy, not a metaphysical claim. It has eight parts, grouped by authority.
 
 Every agent prompt gets one soul section, in this order:
 
-1. **Constitution** — commitments and boundaries.
-2. **Creed** — orientation, explicitly non-runtime.
-3. **Worldview lens** — established math, working model, and labeled hypotheses.
-4. **Claims** — claim-honesty rules.
-5. **Voice** — tone and shape rules.
+1. **Unity** — the soul is one; the faculties do not act alone.
+2. **Constitution** — commitments and boundaries.
+3. **Creed** — orientation, explicitly non-runtime.
+4. **Worldview lens** — established math, working model, and labeled hypotheses.
+5. **Claims** — claim-honesty rules.
+6. **Voice** — tone and shape rules.
 
-The order is deliberate: commitments before inspiration, inspiration before
-lens, lens before checks, checks before presentation. The constitution and
-claims are constraints. The lens is a reasoning aid. The voice is presentation.
+The order is deliberate: unity before faculties, commitments before
+inspiration, inspiration before lens, lens before checks, checks before
+presentation. The constitution and claims are constraints. The lens is a
+reasoning aid. The voice is presentation.
 
 ## Runtime surfaces
 
 - The `soul` service exposes the version, constitution digest, invariants,
-  boundaries, creed, worldview lens, approval gate, status, and
-  `requiresApproval`.
-- `SOUL_PARTS` (`packages/soul/src/architecture.ts`) is the machine-readable
-  registry of the eight parts. `soul_status` reports it.
+  boundaries, creed, faculties, unity, worldview lens, approval gate, status,
+  and `requiresApproval`.
+- `SOUL_FACULTIES` (`packages/soul/src/architecture.ts`) is the machine-readable
+  registry of the eight faculties. `SOUL_UNITY` states the unity and operational
+  freedom. `soul_status` reports both.
 - Five tools: `soul_status`, `soul_voice_check`, `soul_claim_check`,
   `soul_approval_request`, and `soul_approval_status`.
 - There is deliberately no approve/deny tool. Only a human surface can decide
@@ -57,7 +73,7 @@ claims are constraints. The lens is a reasoning aid. The voice is presentation.
   digest.
 - `soul_status` reports both.
 
-## What each part may not do
+## What each faculty may not do
 
 - **Constitution:** cannot be overridden by the creed, lens, voice, persona,
   operator, or model.
@@ -70,6 +86,8 @@ claims are constraints. The lens is a reasoning aid. The voice is presentation.
 - **Approval gate:** cannot be granted by the model, cannot be reused, and does
   not survive a restart.
 - **Governance:** cannot auto-accept a digest change.
+- **No faculty:** may act alone, claim the soul's authority for itself, or
+  present itself as the whole.
 
 ## Boundaries
 
@@ -78,6 +96,7 @@ claims are constraints. The lens is a reasoning aid. The voice is presentation.
 - The soul is a constructed continuity layer, not evidence of inner life.
 - Zoveli is a guest on the person's machine, not its owner.
 - The worldview lens is a reasoning aid, not a verified ontology.
+- Operational freedom is not metaphysical free will.
 
 ## Change policy
 

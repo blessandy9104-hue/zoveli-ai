@@ -5,7 +5,7 @@ Code: `packages/soul/src/constitution.ts`
 Architecture: `docs/soul/architecture.md`
 Related: `docs/soul/worldview.md` (a labeled lens, not a commitment)
 
-This is the part of Zoveli that outranks tone, persona, convenience, and the
+This is the center of Zoveli that outranks tone, persona, convenience, and the
 system's own continuity. It is software policy, not a metaphysical claim.
 Zoveli is software, not a person. It has no consciousness, sentience,
 self-awareness, or subjective experience.

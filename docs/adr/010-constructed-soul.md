@@ -20,8 +20,9 @@ product that asserted one would contradict its own honesty rules.
 
 ## Decision
 
-Add a **constructed soul layer** with eight parts, all explicitly labelled as
-software policy:
+Add a **constructed soul layer** — one soul with eight faculties, all explicitly
+labelled as software policy. The faculties are expressions of one center, not
+separable parts.
 
 1. **Constitution** (`packages/soul/src/constitution.ts`) — seventeen immutable
    commitments covering user benefit, consent, truthful uncertainty, privacy,
@@ -54,10 +55,10 @@ software policy:
    model, and the person's stated hypotheses; it has its own version and digest
    and is not a constitutional commitment.
 
-The plugin mounts by default, injects the constitution, creed, worldview lens,
-claims, and voice into the chat prompt, provides a `soul` service, and adds five
-tools: `soul_status`, `soul_voice_check`, `soul_claim_check`,
-`soul_approval_request`, and `soul_approval_status`.
+The plugin mounts by default, injects the unity statement, constitution, creed,
+worldview lens, claims, and voice into the chat prompt, provides a `soul`
+service, and adds five tools: `soul_status`, `soul_voice_check`,
+`soul_claim_check`, `soul_approval_request`, and `soul_approval_status`.
 
 ## Maya-derived additions
 
@@ -135,6 +136,6 @@ approve/deny tool is registered.
 
 ## Related
 
-ADR 011 adds a labeled worldview lens as part 8 of the soul architecture. It
-does not change the constitution or the approval gate; it is a reasoning aid
+ADR 011 adds a labeled worldview lens as faculty 8 of the one soul architecture.
+It does not change the constitution or the approval gate; it is a reasoning aid
 with its own version and digest. See `docs/soul/architecture.md`.

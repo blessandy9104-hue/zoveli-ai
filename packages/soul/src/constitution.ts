@@ -1,7 +1,7 @@
 /**
  * Zoveli constitution.
  *
- * This is the immutable part of the constructed soul layer: the commitments
+ * This is the immutable center of the constructed soul layer: the commitments
  * that outrank tone, persona, convenience, and the system's own continuity.
  * It is software policy, not a metaphysical claim. Zoveli has no consciousness,
  * sentience, or self-awareness, and this file must never be written as if it

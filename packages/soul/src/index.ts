@@ -32,7 +32,12 @@ import {
   type LensStatus,
   type WorldviewLens,
 } from './worldview.js';
-import { SOUL_PARTS, type SoulPart } from './architecture.js';
+import {
+  SOUL_FACULTIES,
+  SOUL_UNITY,
+  unityPromptText,
+  type SoulFaculty,
+} from './architecture.js';
 
 export {
   SOUL_VERSION,
@@ -70,8 +75,8 @@ export {
   worldviewPromptText,
 } from './worldview.js';
 export type { LensStatement, LensStatus, WorldviewLens } from './worldview.js';
-export { SOUL_PARTS } from './architecture.js';
-export type { SoulPart, SoulPartKind } from './architecture.js';
+export { SOUL_FACULTIES, SOUL_UNITY, unityPromptText } from './architecture.js';
+export type { SoulFaculty, SoulFacultyKind } from './architecture.js';
 export { ApprovalGate, APPROVAL_KINDS, requiresApproval } from './approval.js';
 export type {
   ApprovalInput,
@@ -93,6 +98,8 @@ export function soulPromptText(): string {
   ].join('\n');
 
   return [
+    unityPromptText(),
+    '',
     constitutionPromptText(),
     '',
     creedText(),
@@ -138,7 +145,8 @@ function createSoulTools(approvals: ApprovalGate): Tool[] {
         invariants: SOUL_INVARIANTS.map(({ id, text }) => ({ id, text })),
         boundaries: SOUL_BOUNDARIES,
         creed: { status: CREED.status, runtimeDirective: CREED.runtimeDirective },
-        parts: SOUL_PARTS,
+        faculties: SOUL_FACULTIES,
+        unity: SOUL_UNITY,
         worldview: worldviewStatus(),
         pendingApprovals: approvals.pending().length,
         consciousnessClaims: findConsciousnessClaims(soulPromptText()),
@@ -250,7 +258,8 @@ export interface SoulService {
   invariants: readonly { id: string; text: string }[];
   boundaries: readonly string[];
   creed: typeof CREED;
-  parts: readonly SoulPart[];
+  faculties: readonly SoulFaculty[];
+  unity: typeof SOUL_UNITY;
   worldview: WorldviewLens;
   approvals: ApprovalGate;
   status: () => {
@@ -280,7 +289,8 @@ export const zoveliSoul = definePlugin({
       invariants: SOUL_INVARIANTS,
       boundaries: SOUL_BOUNDARIES,
       creed: CREED,
-      parts: SOUL_PARTS,
+      faculties: SOUL_FACULTIES,
+      unity: SOUL_UNITY,
       worldview: TRANSFORM_LENS,
       approvals,
       status: () => ({

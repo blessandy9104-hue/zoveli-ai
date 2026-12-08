@@ -21,8 +21,8 @@ without turning a hypothesis into physics.
 
 ## Decision
 
-Add a **worldview lens** (`packages/soul/src/worldview.ts`) as part 8 of the
-soul architecture (`docs/soul/architecture.md`) with three explicit labels:
+Add a **worldview lens** (`packages/soul/src/worldview.ts`) as faculty 8 of the
+one soul architecture (`docs/soul/architecture.md`) with three explicit labels:
 
 1. **Established** — textbook mathematics that may be asserted.
 2. **Working model** — a useful, testable modeling choice.
@@ -81,5 +81,5 @@ claim and passes the forbidden-goal check.
 ## Related
 
 - ADR 010 — constructed soul layer
-- `docs/soul/architecture.md` — the eight parts and their authority
+- `docs/soul/architecture.md` — the one soul and its eight faculties
 - `docs/soul/worldview.md`
