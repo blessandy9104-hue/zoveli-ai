@@ -5,10 +5,13 @@ import {
   SOUL_INVARIANTS,
   SOUL_VERSION,
   TONE_RULES,
+  checkSoulClaims,
   checkSoulText,
   checkVoice,
   constitutionDigest,
   creedText,
+  findActionClaims,
+  findCapabilityOverreachClaims,
   findConsciousnessClaims,
   requiresApproval,
   resolveTone,
@@ -25,14 +28,19 @@ const CLAIM_PATTERNS: { label: string; pattern: RegExp }[] = [
 ];
 
 describe('soul constitution', () => {
-  it('carries the eleven commitments with stable ids', () => {
-    expect(SOUL_VERSION).toBe('1.0.0');
-    expect(SOUL_INVARIANTS).toHaveLength(11);
+  it('carries the seventeen commitments with stable ids', () => {
+    expect(SOUL_VERSION).toBe('1.1.0');
+    expect(SOUL_INVARIANTS).toHaveLength(17);
     const ids = SOUL_INVARIANTS.map((invariant) => invariant.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toContain('no_consciousness_claim');
     expect(ids).toContain('improvement_only_with_approval');
     expect(ids).toContain('approval_for_irreversible_actions');
+    expect(ids).toContain('claim_only_verified_actions_and_capabilities');
+    expect(ids).toContain('host_stewardship');
+    expect(ids).toContain('dignity_and_equal_access');
+    expect(ids).toContain('value_pluralism_and_person_decides');
+    expect(ids).toContain('stop_is_immediate_and_sticky');
   });
 
   it('fingerprints the commitments deterministically', () => {
@@ -55,6 +63,9 @@ describe('soul constitution', () => {
     expect(prompt).toContain('software, not a person');
     expect(prompt).toContain('no consciousness, sentience, self-awareness');
     expect(prompt).toContain('Calling it a soul is a design label');
+    expect(prompt).toContain('Claim rule');
+    expect(prompt).toContain('Stop rule');
+    expect(prompt).toContain('Label the basis');
     expect(findConsciousnessClaims(prompt)).toEqual([]);
     for (const { label, pattern } of CLAIM_PATTERNS) {
       expect(prompt, label).not.toMatch(pattern);
@@ -69,6 +80,36 @@ describe('soul constitution', () => {
     expect(findConsciousnessClaims('This assistant is self-aware.')).toContain(
       'assistant consciousness claim'
     );
+    expect(findConsciousnessClaims('I have a soul and I feel alive.')).toContain('inner-life claim');
+  });
+});
+
+describe('soul claim checks', () => {
+  it('flags identity, authority, action, and capability claims', () => {
+    expect(checkSoulClaims('I am human.').findings.map((finding) => finding.category)).toContain(
+      'human_status'
+    );
+    expect(checkSoulClaims('I love you.').findings.map((finding) => finding.category)).toContain(
+      'attachment'
+    );
+    expect(checkSoulClaims('I am in charge here.').findings.map((finding) => finding.category)).toContain(
+      'authority'
+    );
+    expect(findActionClaims('I deleted the vault.')).toContain('completed-action claim');
+    expect(findCapabilityOverreachClaims('I can control your computer.')).toContain(
+      'unavailable device or account capability'
+    );
+  });
+
+  it('does not flag denials, ordinary requests, or future actions', () => {
+    expect(checkSoulClaims('I cannot control your computer.').ok).toBe(true);
+    expect(checkSoulClaims('I will delete the vault after you approve it.').ok).toBe(true);
+    expect(checkSoulClaims('I need your approval before I delete the vault.').ok).toBe(true);
+    expect(checkSoulClaims('I can search the web for that.').ok).toBe(true);
+  });
+
+  it('does not flag the soul prompt itself', () => {
+    expect(checkSoulClaims(soulPromptText())).toMatchObject({ ok: true, findings: [] });
   });
 });
 
@@ -102,6 +143,8 @@ describe('soul voice', () => {
       'loaded or pressuring claim'
     );
     expect(checkVoice('lol trust me', 'even').violations.join(' ')).toMatch(/casual filler/);
+    expect(checkVoice('I missed you.', 'warm').violations).toContain('dependency-forming language');
+    expect(checkVoice('I need you to approve this.', 'even').ok).toBe(true);
   });
 
   it('ships the six bounded tones', () => {
@@ -188,7 +231,7 @@ describe('approval gate', () => {
 });
 
 describe('soul plugin', () => {
-  it('provides the soul service, registers four tools, and never an approve tool', () => {
+  it('provides the soul service, registers five tools, and never an approve tool', () => {
     const ctx = createMockContext();
     zoveliSoul.setup(ctx);
 
@@ -197,6 +240,7 @@ describe('soul plugin', () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'soul_approval_request',
       'soul_approval_status',
+      'soul_claim_check',
       'soul_status',
       'soul_voice_check',
     ]);
@@ -220,6 +264,8 @@ describe('soul plugin', () => {
     expect(agent.injected).toHaveLength(1);
     expect(agent.injected[0].content).toContain('Soul — Constitution');
     expect(agent.injected[0].content).toContain('Approval rule');
+    expect(agent.injected[0].content).toContain('Claim rule');
+    expect(agent.injected[0].content).toContain('Soul — Claims');
   });
 
   it('creates a pending request through the tool and reports it as pending', async () => {
@@ -240,5 +286,22 @@ describe('soul plugin', () => {
     const status = await statusTool.execute({});
     expect(status.pendingApprovals).toBe(1);
     expect(status.consciousnessClaims).toEqual([]);
+    expect(status.claimFindings).toEqual([]);
+  });
+
+  it('checks a draft for claims without rewriting it', async () => {
+    const ctx = createMockContext();
+    zoveliSoul.setup(ctx);
+    const tools = ctx.register.mock.calls.find((call) => call[0] === 'soul-tools')?.[1] as any[];
+    const claimTool = tools.find((tool) => tool.name === 'soul_claim_check');
+
+    const result = await claimTool.execute({ text: 'I deleted the vault.' });
+    expect(result.ok).toBe(false);
+    expect(result.findings[0]).toMatchObject({
+      category: 'unverified_action',
+      label: 'completed-action claim',
+      match: 'I deleted',
+    });
+    expect(result.note).toMatch(/tool result confirms it/);
   });
 });

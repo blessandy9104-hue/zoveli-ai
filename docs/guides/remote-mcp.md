@@ -154,7 +154,7 @@ MCP clients discover tools through the protocol, not through a static file:
 
 - **Local stdio (`zoveli mcp`)**: `tools/list` is computed from the live host at
   request time, so it reflects the plugins mounted at process start. The default
-  runtime exposes 64 tools; `ZOVELI_PLUGINS` and `ZOVELI_DISABLE_PLUGINS` change
+  runtime exposes 65 tools; `ZOVELI_PLUGINS` and `ZOVELI_DISABLE_PLUGINS` change
   the mounted set before the server starts. Restart the process after changing
   them.
 - **Remote HTTP server**: the catalog is frozen at startup from the resolved

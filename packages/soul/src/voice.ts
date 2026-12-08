@@ -83,6 +83,7 @@ export const VOICE_EXAMPLES: readonly { tone: SoulTone; line: string }[] = [
 
 const CASUAL = /\b(lol|omg|gonna|wanna|ain't)\b/i;
 const LOADED = /\b(guaranteed|100%|perfect|always works|never fails|miracle|act now|limited time|you must|no choice)\b/i;
+const DEPENDENCY = /\b(?:i (?:missed|need) you(?!\s+to\b)|i (?:can't|cannot) (?:live|exist) without you|don'?t leave me|you(?:'re| are) my only)\b/i;
 
 export interface VoiceCheck {
   ok: boolean;
@@ -107,6 +108,7 @@ export function checkVoice(text: string, tone: SoulTone = DEFAULT_TONE): VoiceCh
   }
   if (CASUAL.test(value)) violations.push('casual filler is outside the voice');
   if (LOADED.test(value)) violations.push('loaded or pressuring claim');
+  if (DEPENDENCY.test(value)) violations.push('dependency-forming language');
 
   const sentences = value.split(/[.!?]+/).filter((part) => part.trim().length > 0).length;
   if (sentences > 3) violations.push(`too many sentences for one reply (${sentences} > 3)`);

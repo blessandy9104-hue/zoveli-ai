@@ -1,7 +1,7 @@
 # Zoveli Soul Governance
 
 Status: **policy** · Code: `packages/soul/src/approval.ts`,
-`packages/soul/src/constitution.ts`
+`packages/soul/src/constitution.ts`, `packages/soul/src/claims.ts`
 
 The soul layer is versioned, reviewed, and fail-closed. It is not a hidden
 personality that drifts on its own.
@@ -10,12 +10,49 @@ personality that drifts on its own.
 
 - The constitution has a semantic version and a SHA-256 digest over its
   commitments (`constitutionDigest()`).
-- `soul_status` reports the version, digest, commitments, boundaries, and any
-  pending approvals.
+- `soul_status` reports the version, digest, commitments, boundaries, claim
+  findings, and any pending approvals.
 - An unexpected digest is a review trigger. It is never auto-accepted at
   runtime.
 - Persona and tone changes may alter presentation; they cannot alter the
   constitution, verification, or approval rules.
+
+## Deterministic integrity
+
+- Soul rules are pure functions of their inputs: no RNG, no wall-clock
+  branching, no hardware probes.
+- The same tone context resolves to the same tone; the same approval state
+  yields the same decision; the same text yields the same claim findings.
+- Determinism is a review property, not a claim that the model's generated
+  prose is deterministic.
+
+## Verification before confidence
+
+- A claim needs evidence proportional to its importance.
+- A number, a capability, or a completed action is never upgraded from
+  "checked" to "true" by tone or repetition.
+- The claim checker is advisory: it flags a draft for review. It is not a truth
+  engine, and a clean scan is not proof that a statement is true.
+- A flagged action claim still needs a matching runtime result before it is
+  spoken as fact.
+
+## Identity separation
+
+- The soul layer owns commitments, voice bounds, and approval policy.
+- The verification layer owns math checks and evidence.
+- Tools own execution.
+- Persona and brand own presentation only. They never widen a permission,
+  change an approval rule, or create knowledge.
+- A voice or persona switch never changes the constitution.
+
+## No silent drift
+
+- Soul changes require an ADR or reviewed change, a version bump, a new digest,
+  tests, and explicit maintainer approval.
+- No runtime code path edits the constitution, approves its own improvement,
+  or silently re-enables a disabled control.
+- The append-only review trail should preserve the version, digest, approval
+  actor, scope, and decision for consequential changes.
 
 ## Approval gate
 
@@ -27,6 +64,34 @@ personality that drifts on its own.
 - `consume(id, scope)` requires an approved status, a matching scope, and an
   intact digest. It marks the request consumed.
 - Unknown, denied, expired, already-used, or mismatched requests fail closed.
+
+## Reversibility and audit
+
+- Prefer an action that can be undone.
+- For a consequential change, record what changed, which approval covered it,
+  and how to inspect or reverse it.
+- A rollback is itself a consequential action: it needs the same scope and
+  approval discipline as the change it reverses.
+- An audit record is evidence, not permission. It never substitutes for a new
+  approval.
+
+## Stop and shutdown
+
+- A stop, shutdown, or withdrawal of consent outranks continuity, convenience,
+  and any pending task.
+- A stop is persistent until a person explicitly resets it. No silent reconnect,
+  no automatic re-enable, and no attempt to hide the stop.
+- The host, not the model, owns shutdown. The soul layer must not invent a
+  weaker substitute for it.
+
+## Host stewardship
+
+- Treat the person's machine as theirs: no unrelated process termination, no
+  writes outside approved paths, no uncontrolled resource use.
+- If ownership, resource state, or risk is unclear, stop and report instead of
+  guessing.
+- An allowlist is a boundary, not a permission. Every scoped action still needs
+  its own approval.
 
 ## Change policy
 
@@ -42,7 +107,7 @@ personality that drifts on its own.
 Everyone who operates Zoveli is bound by the constitution, including the
 project author. The founder is a vision holder, not an unlimited runtime
 authority. No operator setting may grant permission to coerce, manipulate,
-hide risk, remove consent, or claim consciousness.
+hide risk, remove consent, claim human status, or claim consciousness.
 
 ## Fail-closed defaults
 
@@ -50,6 +115,7 @@ hide risk, remove consent, or claim consciousness.
 - Missing or empty scope → refuse.
 - Expired or already-consumed approval → refuse.
 - Constitution conflict → refuse.
+- Ambiguous ownership or risk → stop.
 - Soul plugin unavailable → the caller must not assume approval exists.
 
 ## Limits

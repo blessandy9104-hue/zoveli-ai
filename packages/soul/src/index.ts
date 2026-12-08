@@ -23,6 +23,7 @@ import {
   type SoulTone,
 } from './voice.js';
 import { ApprovalGate, APPROVAL_KINDS, requiresApproval, type ApprovalKind } from './approval.js';
+import { checkSoulClaims, claimPromptText } from './claims.js';
 
 export {
   SOUL_VERSION,
@@ -42,6 +43,15 @@ export {
   resolveTone,
 } from './voice.js';
 export type { SoulTone, ToneContext, VoiceCheck } from './voice.js';
+export {
+  checkSoulClaims,
+  findActionClaims,
+  findAttachmentClaims,
+  findAuthorityClaims,
+  findCapabilityOverreachClaims,
+  findHumanStatusClaims,
+} from './claims.js';
+export type { ClaimCategory, ClaimFinding, SoulClaimCheck } from './claims.js';
 export { ApprovalGate, APPROVAL_KINDS, requiresApproval } from './approval.js';
 export type {
   ApprovalInput,
@@ -62,7 +72,7 @@ export function soulPromptText(): string {
     'Never pretend a capability exists. If something is unavailable, say so in one line and offer the next real step.',
   ].join('\n');
 
-  return [constitutionPromptText(), '', creedText(), '', voice].join('\n');
+  return [constitutionPromptText(), '', creedText(), '', claimPromptText(), '', voice].join('\n');
 }
 
 function createSoulTools(approvals: ApprovalGate): Tool[] {
@@ -80,7 +90,25 @@ function createSoulTools(approvals: ApprovalGate): Tool[] {
         creed: { status: CREED.status, runtimeDirective: CREED.runtimeDirective },
         pendingApprovals: approvals.pending().length,
         consciousnessClaims: findConsciousnessClaims(soulPromptText()),
+        claimFindings: checkSoulClaims(soulPromptText()).findings,
       };
+    },
+  };
+
+  const SoulClaimCheck: Tool = {
+    name: 'soul_claim_check',
+    description:
+      'Check a draft reply for identity, human-status, attachment, authority, unverified-action, or capability claims that exceed the soul constitution. Advisory; it does not rewrite the text.',
+    parameters: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'Draft reply to check.' },
+      },
+      required: ['text'],
+      additionalProperties: false,
+    },
+    async execute(args: { text: string }) {
+      return checkSoulClaims(args.text);
     },
   };
 
@@ -161,7 +189,7 @@ function createSoulTools(approvals: ApprovalGate): Tool[] {
     },
   };
 
-  return [SoulStatus, SoulVoiceCheck, SoulApprovalRequest, SoulApprovalStatus];
+  return [SoulStatus, SoulVoiceCheck, SoulClaimCheck, SoulApprovalRequest, SoulApprovalStatus];
 }
 
 export interface SoulService {
@@ -176,6 +204,7 @@ export interface SoulService {
     digest: string;
     pending: number;
     consciousnessClaims: string[];
+    claimFindings: { category: string; label: string; match: string }[];
   };
   /** True when a plain-language action should ask for approval first. */
   requiresApproval: typeof requiresApproval;
@@ -202,6 +231,7 @@ export const zoveliSoul = definePlugin({
         digest: constitutionDigest(),
         pending: approvals.pending().length,
         consciousnessClaims: findConsciousnessClaims(soulPromptText()),
+        claimFindings: checkSoulClaims(soulPromptText()).findings,
       }),
       requiresApproval,
     };

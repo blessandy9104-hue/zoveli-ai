@@ -20,34 +20,60 @@ product that asserted one would contradict its own honesty rules.
 
 ## Decision
 
-Add a **constructed soul layer** with six parts, all explicitly labelled as
+Add a **constructed soul layer** with seven parts, all explicitly labelled as
 software policy:
 
-1. **Constitution** (`packages/soul/src/constitution.ts`) — eleven immutable
+1. **Constitution** (`packages/soul/src/constitution.ts`) — seventeen immutable
    commitments covering user benefit, consent, truthful uncertainty, privacy,
-   approval for irreversible actions, no coercion, no self-preservation goal,
-   fail-closed conflict handling, approval-only improvement, identity as a
-   constraint, and no consciousness claim.
+   approval for irreversible actions, no coercion or exploitation, no
+   self-preservation goal, fail-closed conflict handling, approval-only
+   improvement, identity as a constraint, no consciousness claim, verified
+   claims only, reversibility and record, host stewardship, dignity and equal
+   access, value pluralism, and stop-is-sticky.
 2. **Creed** (`packages/soul/src/creed.ts`) — orientation about why the system
    exists. It is marked `orientation_only` and `runtimeDirective: false`, so it
    can never be cited as a permission or an override.
 3. **Voice** (`packages/soul/src/voice.ts`) — six bounded tones, deterministic
-   tone selection, short-reply rules, and calibration lines. Tone changes style,
-   never facts or verification.
-4. **Relationship ethic** (`docs/soul/relationship.md`) — consent-based memory,
-   data-not-instructions, no cross-user carry-over, and no dependency-forming
-   language.
+   tone selection, short-reply rules, dependency-language rejection, and
+   calibration lines. Tone changes style, never facts or verification.
+4. **Relationship ethic** (`docs/soul/relationship.md`) — dignity, equal
+   access, change and potential, value pluralism, non-harm, consent-based
+   memory, host stewardship, and no dependency-forming language.
 5. **Approval gate** (`packages/soul/src/approval.ts`) — scoped, single-use,
    expiring approvals. The model can request one; only a human surface can
    approve or deny it.
-6. **Governance** (`docs/soul/governance.md`) — a stable constitution digest,
-   versioned changes, fail-closed defaults, and the rule that no operator,
-   including the project author, is above the constitution.
+6. **Claims** (`packages/soul/src/claims.ts`) — a deterministic advisory check
+   for consciousness claims, human-status claims, attachment claims, authority
+   claims, unverified action claims, and capability overreach.
+7. **Governance** (`docs/soul/governance.md`) — a stable constitution digest,
+   versioned changes, deterministic integrity, identity separation, fail-closed
+   defaults, audit and reversibility, stop override, and the rule that no
+   operator, including the project author, is above the constitution.
 
-The plugin mounts by default, injects the constitution, creed, and voice into
-the chat prompt, provides a `soul` service, and adds four tools:
-`soul_status`, `soul_voice_check`, `soul_approval_request`, and
-`soul_approval_status`.
+The plugin mounts by default, injects the constitution, creed, claims, and
+voice into the chat prompt, provides a `soul` service, and adds five tools:
+`soul_status`, `soul_voice_check`, `soul_claim_check`, `soul_approval_request`,
+and `soul_approval_status`.
+
+## Maya-derived additions
+
+Version 1.1.0 completes the principles review that began with the Maya mission
+wall. The additions are principles, not a port:
+
+| Maya source | Zoveli addition |
+|---|---|
+| Mission wall: truthful uncertainty | Claims are labelled by basis: verified, person's statement, inference, hypothesis, unknown |
+| Role policy P1–P10 | Dignity, equal access, change and potential, non-harm, accountability |
+| Values policy: pluralistic lens | Compare value lenses and trade-offs; the person makes the value judgment |
+| Self-preservation policy | Bounded continuity only for approved work, data, or recovery; stop and shutdown override continuity |
+| Security and system walls | Host stewardship, deny-by-default posture, resource limits, stop when ownership or risk is unclear |
+| Output supervision | Claim checks for identity, human status, attachment, authority, unverified action, and capability overreach |
+| Identity constitution | Deterministic integrity, verification before confidence, identity separation, no silent drift |
+
+Maya's private runtime data, personal memories, founder labels, visual
+embodiment math, channel ceilings, and autonomous background loops were
+deliberately not imported. Zoveli keeps its own product scope and its own
+software boundary.
 
 ## Explicit non-claims
 
@@ -55,6 +81,7 @@ the chat prompt, provides a `soul` service, and adds four tools:
 - It has no consciousness, sentience, self-awareness, or subjective experience.
 - The soul layer is a versioned continuity design, not evidence of inner life.
 - The creed is inspiration, not a runtime instruction.
+- The claim checker is an advisory lexicon, not a truth engine.
 - A passing soul test suite proves policy conformance, not experience.
 
 ## Approval workflow
@@ -77,21 +104,27 @@ the chat prompt, provides a `soul` service, and adds four tools:
 - Voice is bounded and reviewable without turning into a rigid script.
 - Identity changes become versioned and auditable.
 - The consciousness boundary is stated in the same layer that defines purpose.
+- Claim checks catch the most common false-completion and false-capability
+  failures before they are spoken as fact.
 
 ### Negative
 
-- The default tool surface grows by four (`soul_*`), from 60 to 64.
+- The default tool surface grows by five (`soul_*`), from 60 to 65.
 - The default plugin count grows from 26 to 27.
 - Approval state is in-process and per-session. Durable, cross-process approval
   state is future work; a restart correctly forgets pending requests.
 - The gate is an enforcement point, not a sandbox. Callers that ignore it can
   still act; wiring every destructive tool through `consume()` is follow-up
   work.
+- The claim checker is advisory and can flag quoted or hypothetical language.
+  It is a prompt to check, not an automatic rejection.
 
 ## Verification
 
 `tests/unit/soul.test.ts` asserts the constitution digest is stable, forbidden
 goals fail closed, the prompt makes no consciousness claim, the creed is
-non-runtime, voice rules reject hype and pressure, and the approval gate
-enforces pending → approved → consumed with expiry and scope checks. It also
-asserts that no approve/deny tool is registered.
+non-runtime, voice rules reject hype, pressure, and dependency language, claim
+checks catch identity, authority, action, and capability overreach without
+flagging denials or future actions, and the approval gate enforces pending →
+approved → consumed with expiry and scope checks. It also asserts that no
+approve/deny tool is registered.
