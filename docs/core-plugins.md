@@ -33,11 +33,12 @@ Rules for core:
   Applying a suggestion needs user approval, tests and review; persistent JSONL
   tracing stays opt-in via `ZOVELI_TRACE_LOG`. See
   [ADR 008](adr/008-self-efficiency.md).
-- The soul plugin carries the constructed constitution, creed, and voice, and
-  provides an explicit approval gate for irreversible, external, or
-  self-improvement actions. The model can request approval; only a human
-  surface (`/approve` or `/deny`) can decide. See
-  [ADR 010](adr/010-constructed-soul.md).
+- The soul plugin carries the constructed constitution, creed, voice, claim
+  checks, and a labeled worldview lens, and provides an explicit approval gate
+  for irreversible, external, or self-improvement actions. The model can
+  request approval; only a human surface (`/approve` or `/deny`) can decide. See
+  [ADR 010](adr/010-constructed-soul.md) and
+  [ADR 011](adr/011-worldview-lens.md).
 - Changes should include tests; breaking changes need an ADR entry.
 - New packages start as experimental — promotion to core needs an ADR
   and maintainer sign-off.

@@ -2,9 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ApprovalGate,
   CREED,
+  LENS_STATUSES,
   SOUL_INVARIANTS,
   SOUL_VERSION,
   TONE_RULES,
+  TRANSFORM_LENS,
+  WORLDVIEW_VERSION,
   checkSoulClaims,
   checkSoulText,
   checkVoice,
@@ -16,6 +19,9 @@ import {
   requiresApproval,
   resolveTone,
   soulPromptText,
+  statementsByStatus,
+  worldviewDigest,
+  worldviewPromptText,
   zoveliSoul,
 } from '../../packages/soul/src/index';
 import { createMockContext } from '../setup';
@@ -110,6 +116,39 @@ describe('soul claim checks', () => {
 
   it('does not flag the soul prompt itself', () => {
     expect(checkSoulClaims(soulPromptText())).toMatchObject({ ok: true, findings: [] });
+  });
+});
+
+describe('soul worldview lens', () => {
+  it('labels established mathematics, the working model, and hypotheses separately', () => {
+    expect(WORLDVIEW_VERSION).toBe('1.0.0');
+    expect(TRANSFORM_LENS.status).toBe('working_model');
+    expect(LENS_STATUSES).toEqual(['established', 'working_model', 'hypothesis']);
+    expect(statementsByStatus(TRANSFORM_LENS, 'established').length).toBeGreaterThan(0);
+    expect(statementsByStatus(TRANSFORM_LENS, 'working_model').length).toBeGreaterThan(0);
+    expect(statementsByStatus(TRANSFORM_LENS, 'hypothesis').map((statement) => statement.text)).toContain(
+      'Raw data is infinite and time is infinite.'
+    );
+    expect(statementsByStatus(TRANSFORM_LENS, 'hypothesis').map((statement) => statement.text)).toContain(
+      'Everything is a different note of frequency.'
+    );
+  });
+
+  it('injects the lens with its limits and makes no consciousness claim', () => {
+    const prompt = worldviewPromptText();
+    expect(prompt).toContain('not a verified ontology');
+    expect(prompt).toContain("Hypothesis (the person's stated worldview");
+    expect(prompt).toContain('finite window');
+    expect(prompt).toContain('Never present this lens as physics');
+    expect(findConsciousnessClaims(prompt)).toEqual([]);
+    expect(checkSoulText(prompt).allowed).toBe(true);
+    expect(soulPromptText()).toContain('Soul — Worldview Lens');
+  });
+
+  it('fingerprints the lens deterministically', () => {
+    const first = worldviewDigest();
+    expect(first).toMatch(/^[a-f0-9]{64}$/);
+    expect(worldviewDigest()).toBe(first);
   });
 });
 
@@ -266,6 +305,7 @@ describe('soul plugin', () => {
     expect(agent.injected[0].content).toContain('Approval rule');
     expect(agent.injected[0].content).toContain('Claim rule');
     expect(agent.injected[0].content).toContain('Soul — Claims');
+    expect(agent.injected[0].content).toContain('Soul — Worldview Lens');
   });
 
   it('creates a pending request through the tool and reports it as pending', async () => {
@@ -287,6 +327,13 @@ describe('soul plugin', () => {
     expect(status.pendingApprovals).toBe(1);
     expect(status.consciousnessClaims).toEqual([]);
     expect(status.claimFindings).toEqual([]);
+    expect(status.worldview).toMatchObject({
+      id: 'transform',
+      version: WORLDVIEW_VERSION,
+      status: 'working_model',
+    });
+    expect(status.worldview.digest).toBe(worldviewDigest());
+    expect(status.worldview.statements.length).toBeGreaterThan(0);
   });
 
   it('checks a draft for claims without rewriting it', async () => {

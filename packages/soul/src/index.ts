@@ -24,6 +24,14 @@ import {
 } from './voice.js';
 import { ApprovalGate, APPROVAL_KINDS, requiresApproval, type ApprovalKind } from './approval.js';
 import { checkSoulClaims, claimPromptText } from './claims.js';
+import {
+  TRANSFORM_LENS,
+  WORLDVIEW_VERSION,
+  worldviewDigest,
+  worldviewPromptText,
+  type LensStatus,
+  type WorldviewLens,
+} from './worldview.js';
 
 export {
   SOUL_VERSION,
@@ -52,6 +60,15 @@ export {
   findHumanStatusClaims,
 } from './claims.js';
 export type { ClaimCategory, ClaimFinding, SoulClaimCheck } from './claims.js';
+export {
+  LENS_STATUSES,
+  TRANSFORM_LENS,
+  WORLDVIEW_VERSION,
+  statementsByStatus,
+  worldviewDigest,
+  worldviewPromptText,
+} from './worldview.js';
+export type { LensStatement, LensStatus, WorldviewLens } from './worldview.js';
 export { ApprovalGate, APPROVAL_KINDS, requiresApproval } from './approval.js';
 export type {
   ApprovalInput,
@@ -72,7 +89,37 @@ export function soulPromptText(): string {
     'Never pretend a capability exists. If something is unavailable, say so in one line and offer the next real step.',
   ].join('\n');
 
-  return [constitutionPromptText(), '', creedText(), '', claimPromptText(), '', voice].join('\n');
+  return [
+    constitutionPromptText(),
+    '',
+    creedText(),
+    '',
+    worldviewPromptText(),
+    '',
+    claimPromptText(),
+    '',
+    voice,
+  ].join('\n');
+}
+
+export interface WorldviewStatus {
+  id: string;
+  version: string;
+  status: string;
+  digest: string;
+  statements: { status: LensStatus; text: string }[];
+  limits: readonly string[];
+}
+
+function worldviewStatus(): WorldviewStatus {
+  return {
+    id: TRANSFORM_LENS.id,
+    version: WORLDVIEW_VERSION,
+    status: TRANSFORM_LENS.status,
+    digest: worldviewDigest(),
+    statements: TRANSFORM_LENS.statements.map(({ status, text }) => ({ status, text })),
+    limits: TRANSFORM_LENS.limits,
+  };
 }
 
 function createSoulTools(approvals: ApprovalGate): Tool[] {
@@ -88,6 +135,7 @@ function createSoulTools(approvals: ApprovalGate): Tool[] {
         invariants: SOUL_INVARIANTS.map(({ id, text }) => ({ id, text })),
         boundaries: SOUL_BOUNDARIES,
         creed: { status: CREED.status, runtimeDirective: CREED.runtimeDirective },
+        worldview: worldviewStatus(),
         pendingApprovals: approvals.pending().length,
         consciousnessClaims: findConsciousnessClaims(soulPromptText()),
         claimFindings: checkSoulClaims(soulPromptText()).findings,
@@ -198,6 +246,7 @@ export interface SoulService {
   invariants: readonly { id: string; text: string }[];
   boundaries: readonly string[];
   creed: typeof CREED;
+  worldview: WorldviewLens;
   approvals: ApprovalGate;
   status: () => {
     version: string;
@@ -205,6 +254,7 @@ export interface SoulService {
     pending: number;
     consciousnessClaims: string[];
     claimFindings: { category: string; label: string; match: string }[];
+    worldview: WorldviewStatus;
   };
   /** True when a plain-language action should ask for approval first. */
   requiresApproval: typeof requiresApproval;
@@ -213,7 +263,7 @@ export interface SoulService {
 export const zoveliSoul = definePlugin({
   name: 'zoveli-soul',
   apiVersion: PLUGIN_API_VERSION,
-  description: 'Constructed soul layer: constitution, creed, voice, and explicit approvals',
+  description: 'Constructed soul layer: constitution, creed, worldview lens, voice, and explicit approvals',
 
   setup(ctx) {
     const approvals = new ApprovalGate();
@@ -225,6 +275,7 @@ export const zoveliSoul = definePlugin({
       invariants: SOUL_INVARIANTS,
       boundaries: SOUL_BOUNDARIES,
       creed: CREED,
+      worldview: TRANSFORM_LENS,
       approvals,
       status: () => ({
         version: SOUL_VERSION,
@@ -232,6 +283,7 @@ export const zoveliSoul = definePlugin({
         pending: approvals.pending().length,
         consciousnessClaims: findConsciousnessClaims(soulPromptText()),
         claimFindings: checkSoulClaims(soulPromptText()).findings,
+        worldview: worldviewStatus(),
       }),
       requiresApproval,
     };

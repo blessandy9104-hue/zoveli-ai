@@ -128,3 +128,9 @@ checks catch identity, authority, action, and capability overreach without
 flagging denials or future actions, and the approval gate enforces pending →
 approved → consumed with expiry and scope checks. It also asserts that no
 approve/deny tool is registered.
+
+## Related
+
+ADR 011 adds a labeled worldview lens on top of the soul layer. It does not
+change the constitution or the approval gate; it is a reasoning aid with its own
+version and digest.
