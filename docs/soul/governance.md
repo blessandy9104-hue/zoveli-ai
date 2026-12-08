@@ -1,7 +1,9 @@
 # Zoveli Soul Governance
 
 Status: **policy** · Code: `packages/soul/src/approval.ts`,
-`packages/soul/src/constitution.ts`, `packages/soul/src/claims.ts`
+`packages/soul/src/architecture.ts`, `packages/soul/src/constitution.ts`,
+`packages/soul/src/claims.ts`, `packages/soul/src/worldview.ts`
+Architecture: `docs/soul/architecture.md`
 
 The soul layer is versioned, reviewed, and fail-closed. It is not a hidden
 personality that drifts on its own.
@@ -10,8 +12,13 @@ personality that drifts on its own.
 
 - The constitution has a semantic version and a SHA-256 digest over its
   commitments (`constitutionDigest()`).
-- `soul_status` reports the version, digest, commitments, boundaries, claim
-  findings, and any pending approvals.
+- The worldview lens has its own version and digest (`worldviewDigest()`). The
+  two digests are independent: changing the lens does not change the
+  constitution digest, and changing the constitution does not change the lens
+  digest.
+- `soul_status` reports the constitution version and digest, the lens version
+  and digest, commitments, boundaries, claim findings, and any pending
+  approvals.
 - An unexpected digest is a review trigger. It is never auto-accepted at
   runtime.
 - Persona and tone changes may alter presentation; they cannot alter the
@@ -38,19 +45,26 @@ personality that drifts on its own.
 
 ## Identity separation
 
-- The soul layer owns commitments, voice bounds, and approval policy.
+- The soul layer owns commitments, voice bounds, approval policy, and a labeled
+  worldview lens.
+- The lens owns reasoning vocabulary only. It never becomes an asserted
+  ontology, and its hypotheses stay labeled.
 - The verification layer owns math checks and evidence.
 - Tools own execution.
 - Persona and brand own presentation only. They never widen a permission,
   change an approval rule, or create knowledge.
-- A voice or persona switch never changes the constitution.
+- A voice or persona switch never changes the constitution or the lens.
 
 ## No silent drift
 
-- Soul changes require an ADR or reviewed change, a version bump, a new digest,
-  tests, and explicit maintainer approval.
-- No runtime code path edits the constitution, approves its own improvement,
-  or silently re-enables a disabled control.
+- Constitution changes require an ADR, a version bump, a new constitution
+  digest, tests, and explicit maintainer approval.
+- Worldview-lens changes require a reviewed change, a lens version bump, a new
+  lens digest, and tests.
+- Voice, relationship, and governance changes require a reviewed change and
+  tests.
+- No runtime code path edits the constitution, approves its own improvement, or
+  silently re-enables a disabled control.
 - The append-only review trail should preserve the version, digest, approval
   actor, scope, and decision for consequential changes.
 
@@ -96,10 +110,11 @@ personality that drifts on its own.
 ## Change policy
 
 1. Propose the change in an ADR or a reviewed pull request.
-2. Bump the soul version and update the digest expectation.
+2. Bump the affected version and update the matching digest expectation:
+   constitution or worldview lens.
 3. Add or update tests for the new behavior.
 4. Get explicit approval from the maintainer.
-5. Never self-apply: no runtime code path edits the constitution or approves
+5. Never self-apply: no runtime code path edits the constitution, the lens, or
    its own improvement.
 
 ## Who is bound

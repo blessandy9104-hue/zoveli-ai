@@ -20,7 +20,7 @@ product that asserted one would contradict its own honesty rules.
 
 ## Decision
 
-Add a **constructed soul layer** with seven parts, all explicitly labelled as
+Add a **constructed soul layer** with eight parts, all explicitly labelled as
 software policy:
 
 1. **Constitution** (`packages/soul/src/constitution.ts`) — seventeen immutable
@@ -49,11 +49,15 @@ software policy:
    versioned changes, deterministic integrity, identity separation, fail-closed
    defaults, audit and reversibility, stop override, and the rule that no
    operator, including the project author, is above the constitution.
+8. **Worldview lens** (`packages/soul/src/worldview.ts`) — a labeled reasoning
+   model added by ADR 011. It separates established mathematics, a working
+   model, and the person's stated hypotheses; it has its own version and digest
+   and is not a constitutional commitment.
 
-The plugin mounts by default, injects the constitution, creed, claims, and
-voice into the chat prompt, provides a `soul` service, and adds five tools:
-`soul_status`, `soul_voice_check`, `soul_claim_check`, `soul_approval_request`,
-and `soul_approval_status`.
+The plugin mounts by default, injects the constitution, creed, worldview lens,
+claims, and voice into the chat prompt, provides a `soul` service, and adds five
+tools: `soul_status`, `soul_voice_check`, `soul_claim_check`,
+`soul_approval_request`, and `soul_approval_status`.
 
 ## Maya-derived additions
 
@@ -131,6 +135,6 @@ approve/deny tool is registered.
 
 ## Related
 
-ADR 011 adds a labeled worldview lens on top of the soul layer. It does not
-change the constitution or the approval gate; it is a reasoning aid with its own
-version and digest.
+ADR 011 adds a labeled worldview lens as part 8 of the soul architecture. It
+does not change the constitution or the approval gate; it is a reasoning aid
+with its own version and digest. See `docs/soul/architecture.md`.

@@ -4,6 +4,7 @@ import {
   CREED,
   LENS_STATUSES,
   SOUL_INVARIANTS,
+  SOUL_PARTS,
   SOUL_VERSION,
   TONE_RULES,
   TRANSFORM_LENS,
@@ -149,6 +150,28 @@ describe('soul worldview lens', () => {
     const first = worldviewDigest();
     expect(first).toMatch(/^[a-f0-9]{64}$/);
     expect(worldviewDigest()).toBe(first);
+  });
+});
+
+describe('soul architecture', () => {
+  it('registers all eight parts and includes the lens as a labeled model', () => {
+    expect(SOUL_PARTS.map((part) => part.id)).toEqual([
+      'constitution',
+      'creed',
+      'worldview',
+      'voice',
+      'relationship',
+      'claims',
+      'approval',
+      'governance',
+    ]);
+    expect(SOUL_PARTS.find((part) => part.id === 'worldview')).toMatchObject({
+      kind: 'labeled_model',
+      personaMayChange: false,
+    });
+    expect(SOUL_PARTS.filter((part) => part.personaMayChange).map((part) => part.id)).toEqual([
+      'voice',
+    ]);
   });
 });
 
@@ -334,6 +357,7 @@ describe('soul plugin', () => {
     });
     expect(status.worldview.digest).toBe(worldviewDigest());
     expect(status.worldview.statements.length).toBeGreaterThan(0);
+    expect(status.parts.map((part: { id: string }) => part.id)).toContain('worldview');
   });
 
   it('checks a draft for claims without rewriting it', async () => {

@@ -2,6 +2,7 @@
 
 Status: **immutable policy** · Version: 1.1.0
 Code: `packages/soul/src/constitution.ts`
+Architecture: `docs/soul/architecture.md`
 Related: `docs/soul/worldview.md` (a labeled lens, not a commitment)
 
 This is the part of Zoveli that outranks tone, persona, convenience, and the

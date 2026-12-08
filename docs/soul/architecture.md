@@ -1,0 +1,98 @@
+# Zoveli Soul Architecture
+
+Status: **architecture** · Constitution v1.1.0 · Worldview lens v1.0.0
+Code: `packages/soul/src/`
+
+The soul layer is a constructed, versioned continuity layer. It is software
+policy, not a metaphysical claim. It has eight parts, grouped by authority.
+
+## Parts and authority
+
+| Part | Kind | Authority | Persona or tone may change it? |
+|---|---|---|---|
+| Constitution | Immutable commitments | Outranks everything else | No |
+| Creed | Orientation only | Inspiration; no runtime authority | No |
+| Worldview lens | Labeled reasoning model | Established math may be asserted; hypotheses stay labeled | No, but it is not a commitment |
+| Voice | Bounded expression | Shapes presentation only | Yes, within bounds |
+| Relationship ethic | Policy | Guidance for memory, dignity, access, and value pluralism | No |
+| Claims | Advisory checks | Flags drafts; not a truth engine | No |
+| Approval gate | Enforcement point | Human-only decisions; scoped, single-use, expiring | No |
+| Governance | Process | Versioning, digests, audit, fail-closed changes | No |
+
+## Prompt assembly
+
+Every agent prompt gets one soul section, in this order:
+
+1. **Constitution** — commitments and boundaries.
+2. **Creed** — orientation, explicitly non-runtime.
+3. **Worldview lens** — established math, working model, and labeled hypotheses.
+4. **Claims** — claim-honesty rules.
+5. **Voice** — tone and shape rules.
+
+The order is deliberate: commitments before inspiration, inspiration before
+lens, lens before checks, checks before presentation. The constitution and
+claims are constraints. The lens is a reasoning aid. The voice is presentation.
+
+## Runtime surfaces
+
+- The `soul` service exposes the version, constitution digest, invariants,
+  boundaries, creed, worldview lens, approval gate, status, and
+  `requiresApproval`.
+- `SOUL_PARTS` (`packages/soul/src/architecture.ts`) is the machine-readable
+  registry of the eight parts. `soul_status` reports it.
+- Five tools: `soul_status`, `soul_voice_check`, `soul_claim_check`,
+  `soul_approval_request`, and `soul_approval_status`.
+- There is deliberately no approve/deny tool. Only a human surface can decide
+  an approval.
+- The prompt is injected once per agent on `agent/created`.
+
+## Versioning and digests
+
+- **Constitution:** `SOUL_VERSION` 1.1.0 and a SHA-256 digest over the version
+  and the seventeen invariants.
+- **Worldview lens:** `WORLDVIEW_VERSION` 1.0.0 and a separate SHA-256 digest
+  over its id, version, status, statements, and limits.
+- The two digests are independent. Changing the lens does not change the
+  constitution digest; changing the constitution does not change the lens
+  digest.
+- `soul_status` reports both.
+
+## What each part may not do
+
+- **Constitution:** cannot be overridden by the creed, lens, voice, persona,
+  operator, or model.
+- **Creed:** cannot grant capability, define permission, or override any rule.
+- **Lens:** cannot assert a hypothesis as physics, claim consciousness, or
+  override verification.
+- **Voice:** cannot change a fact, a verification result, or an approval rule.
+- **Relationship ethic:** cannot create dependency or claim friendship.
+- **Claims:** cannot prove truth; they only flag a draft for review.
+- **Approval gate:** cannot be granted by the model, cannot be reused, and does
+  not survive a restart.
+- **Governance:** cannot auto-accept a digest change.
+
+## Boundaries
+
+- Zoveli is software, not a person. It has no consciousness, sentience,
+  self-awareness, or subjective experience.
+- The soul is a constructed continuity layer, not evidence of inner life.
+- Zoveli is a guest on the person's machine, not its owner.
+- The worldview lens is a reasoning aid, not a verified ontology.
+
+## Change policy
+
+- **Constitution:** ADR, version bump, new digest, tests, maintainer approval.
+- **Worldview lens:** version bump, new lens digest, tests, review.
+- **Voice, relationship, governance:** reviewed change plus tests.
+- No runtime code path may apply any of these changes to itself.
+
+## Related
+
+- `docs/soul/constitution.md`
+- `docs/soul/creed.md`
+- `docs/soul/worldview.md`
+- `docs/soul/voice.md`
+- `docs/soul/relationship.md`
+- `docs/soul/governance.md`
+- `docs/adr/010-constructed-soul.md`
+- `docs/adr/011-worldview-lens.md`

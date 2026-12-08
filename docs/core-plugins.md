@@ -37,8 +37,9 @@ Rules for core:
   checks, and a labeled worldview lens, and provides an explicit approval gate
   for irreversible, external, or self-improvement actions. The model can
   request approval; only a human surface (`/approve` or `/deny`) can decide. See
-  [ADR 010](adr/010-constructed-soul.md) and
-  [ADR 011](adr/011-worldview-lens.md).
+  [ADR 010](adr/010-constructed-soul.md),
+  [ADR 011](adr/011-worldview-lens.md), and
+  [the soul architecture](soul/architecture.md).
 - Changes should include tests; breaking changes need an ADR entry.
 - New packages start as experimental — promotion to core needs an ADR
   and maintainer sign-off.

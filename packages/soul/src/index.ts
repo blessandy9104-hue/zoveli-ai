@@ -1,10 +1,10 @@
 /**
  * Zoveli soul plugin.
  *
- * A constructed continuity layer: constitution, creed, voice, and an explicit
- * approval gate. It is design policy for a piece of software, not a claim of
- * consciousness. The plugin never grants approval on its own; only a human
- * surface can decide a request.
+ * A constructed continuity layer: constitution, creed, worldview lens, claims,
+ * voice, and an explicit approval gate. It is design policy for a piece of
+ * software, not a claim of consciousness. The plugin never grants approval on
+ * its own; only a human surface can decide a request.
  */
 import { definePlugin, PLUGIN_API_VERSION, type Tool } from '@deepseek-ai/dsh-core';
 import {
@@ -32,6 +32,7 @@ import {
   type LensStatus,
   type WorldviewLens,
 } from './worldview.js';
+import { SOUL_PARTS, type SoulPart } from './architecture.js';
 
 export {
   SOUL_VERSION,
@@ -69,6 +70,8 @@ export {
   worldviewPromptText,
 } from './worldview.js';
 export type { LensStatement, LensStatus, WorldviewLens } from './worldview.js';
+export { SOUL_PARTS } from './architecture.js';
+export type { SoulPart, SoulPartKind } from './architecture.js';
 export { ApprovalGate, APPROVAL_KINDS, requiresApproval } from './approval.js';
 export type {
   ApprovalInput,
@@ -135,6 +138,7 @@ function createSoulTools(approvals: ApprovalGate): Tool[] {
         invariants: SOUL_INVARIANTS.map(({ id, text }) => ({ id, text })),
         boundaries: SOUL_BOUNDARIES,
         creed: { status: CREED.status, runtimeDirective: CREED.runtimeDirective },
+        parts: SOUL_PARTS,
         worldview: worldviewStatus(),
         pendingApprovals: approvals.pending().length,
         consciousnessClaims: findConsciousnessClaims(soulPromptText()),
@@ -246,6 +250,7 @@ export interface SoulService {
   invariants: readonly { id: string; text: string }[];
   boundaries: readonly string[];
   creed: typeof CREED;
+  parts: readonly SoulPart[];
   worldview: WorldviewLens;
   approvals: ApprovalGate;
   status: () => {
@@ -275,6 +280,7 @@ export const zoveliSoul = definePlugin({
       invariants: SOUL_INVARIANTS,
       boundaries: SOUL_BOUNDARIES,
       creed: CREED,
+      parts: SOUL_PARTS,
       worldview: TRANSFORM_LENS,
       approvals,
       status: () => ({
