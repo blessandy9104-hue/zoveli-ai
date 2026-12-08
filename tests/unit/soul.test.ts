@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  APPROVAL_ARG,
   ApprovalGate,
   CREED,
   LENS_STATUSES,
@@ -7,9 +8,13 @@ import {
   SOUL_INVARIANTS,
   SOUL_UNITY,
   SOUL_VERSION,
+  TOOL_APPROVAL_RULES,
   TONE_RULES,
   TRANSFORM_LENS,
   WORLDVIEW_VERSION,
+  approvalRuleFor,
+  approvalScope,
+  canonicalApprovalArgs,
   checkSoulClaims,
   checkSoulText,
   checkVoice,
@@ -22,11 +27,14 @@ import {
   resolveTone,
   soulPromptText,
   statementsByStatus,
+  stripApprovalArg,
   unityPromptText,
   worldviewDigest,
   worldviewPromptText,
   zoveliSoul,
 } from '../../packages/soul/src/index';
+import { ZoveliHost } from '../../packages/host/src/index';
+import { definePlugin } from '../../packages/shim-dsh-core/src/index';
 import { createMockContext } from '../setup';
 
 const CLAIM_PATTERNS: { label: string; pattern: RegExp }[] = [
@@ -308,6 +316,151 @@ describe('approval gate', () => {
   });
 });
 
+describe('tool approval enforcement', () => {
+  function probePlugin(calls: any[]) {
+    return definePlugin({
+      name: 'enforcement-probe',
+      setup(ctx) {
+        ctx.register('probe-tools', [
+          {
+            name: 'memory_delete_note',
+            parameters: {
+              type: 'object',
+              properties: { title: { type: 'string' } },
+              required: ['title'],
+            },
+            async execute(args: any) {
+              calls.push(args);
+              return { deleted: args.title };
+            },
+          },
+          {
+            name: 'memory_read_note',
+            parameters: {
+              type: 'object',
+              properties: { title: { type: 'string' } },
+              required: ['title'],
+            },
+            async execute(args: any) {
+              calls.push(args);
+              return { content: args.title };
+            },
+          },
+        ]);
+      },
+    });
+  }
+
+  function enforcementHost() {
+    const calls: any[] = [];
+    const host = new ZoveliHost({ eventLog: null });
+    host.mount([zoveliSoul, probePlugin(calls)]);
+    return { host, calls };
+  }
+
+  it('binds scope to the exact tool and canonical args', () => {
+    const a = approvalScope('memory_delete_note', { title: 'Draft', tags: ['a'] });
+    const b = approvalScope('memory_delete_note', { tags: ['a'], title: 'Draft' });
+    const c = approvalScope('memory_delete_note', { title: 'Other', tags: ['a'] });
+
+    expect(a).toBe(b);
+    expect(a).not.toBe(c);
+    expect(a).not.toBe(approvalScope('memory_update_note', { title: 'Draft', tags: ['a'] }));
+    expect(canonicalApprovalArgs({ b: 1, a: 2 })).toBe('{"a":2,"b":1}');
+    expect(stripApprovalArg({ title: 'Draft', [APPROVAL_ARG]: 'abc' })).toEqual({ title: 'Draft' });
+  });
+
+  it('registers only reviewed destructive or self-changing tools', () => {
+    expect(TOOL_APPROVAL_RULES.map((rule) => rule.tool)).toEqual([
+      'memory_delete_note',
+      'memory_update_note',
+      'docs_generate',
+      'guard_set_policy',
+    ]);
+    expect(approvalRuleFor('memory_delete_note')).toMatchObject({ kind: 'destructive' });
+    expect(approvalRuleFor('guard_set_policy')).toMatchObject({ kind: 'self-improvement' });
+    expect(approvalRuleFor('memory_read_note')).toBeNull();
+    expect(approvalRuleFor('web_search')).toBeNull();
+  });
+
+  it('derives the request scope when the request names a gated tool', async () => {
+    const ctx = createMockContext();
+    zoveliSoul.setup(ctx);
+    const tools = ctx.register.mock.calls.find((call) => call[0] === 'soul-tools')?.[1] as any[];
+    const requestTool = tools.find((tool) => tool.name === 'soul_approval_request');
+
+    const request = await requestTool.execute({
+      kind: 'destructive',
+      summary: 'Delete the note titled Draft.',
+      tool: 'memory_delete_note',
+      args: { title: 'Draft' },
+    });
+    expect(request.status).toBe('pending');
+    expect(request.scope).toBe(approvalScope('memory_delete_note', { title: 'Draft' }));
+  });
+
+  it('refuses a gated tool when the soul gate is not mounted', async () => {
+    const calls: any[] = [];
+    const host = new ZoveliHost({ eventLog: null });
+    host.mount([probePlugin(calls)]);
+
+    await expect(host.runTool('memory_delete_note', { title: 'Draft' })).rejects.toThrow(
+      /soul service is not mounted/
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  it('refuses a gated tool without a live approval and does not execute it', async () => {
+    const { host, calls } = enforcementHost();
+
+    await expect(host.runTool('memory_delete_note', { title: 'Draft' })).rejects.toThrow(
+      /requires approval/
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  it('refuses a pending request, then executes once after human approval', async () => {
+    const { host, calls } = enforcementHost();
+    const request = (await host.runTool('soul_approval_request', {
+      kind: 'destructive',
+      summary: 'Delete the note titled Draft.',
+      tool: 'memory_delete_note',
+      args: { title: 'Draft' },
+    })) as any;
+
+    await expect(
+      host.runTool('memory_delete_note', { title: 'Draft', [APPROVAL_ARG]: request.id })
+    ).rejects.toThrow(/not granted/);
+    expect(calls).toHaveLength(0);
+
+    const soul = host.ctx.get('soul') as any;
+    soul.approvals.decide(request.id, 'approved', 'user');
+
+    await expect(
+      host.runTool('memory_delete_note', { title: 'Other', [APPROVAL_ARG]: request.id })
+    ).rejects.toThrow(/scope mismatch/);
+    expect(calls).toHaveLength(0);
+
+    expect(
+      await host.runTool('memory_delete_note', { title: 'Draft', [APPROVAL_ARG]: request.id })
+    ).toEqual({ deleted: 'Draft' });
+    expect(calls[0]).toEqual({ title: 'Draft' });
+
+    await expect(
+      host.runTool('memory_delete_note', { title: 'Draft', [APPROVAL_ARG]: request.id })
+    ).rejects.toThrow(/already used/);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('leaves ungated tools alone', async () => {
+    const { host, calls } = enforcementHost();
+    expect(await host.runTool('memory_read_note', { title: 'Draft' })).toEqual({
+      content: 'Draft',
+    });
+    expect(calls[0]).toEqual({ title: 'Draft' });
+  });
+});
+
 describe('soul plugin', () => {
   it('provides the soul service, registers five tools, and never an approve tool', () => {
     const ctx = createMockContext();
@@ -345,6 +498,7 @@ describe('soul plugin', () => {
     expect(agent.injected[0].content).toContain('Approval rule');
     expect(agent.injected[0].content).toContain('Claim rule');
     expect(agent.injected[0].content).toContain('Soul — Claims');
+    expect(agent.injected[0].content).toContain('Soul — Approval');
     expect(agent.injected[0].content).toContain('Soul — Worldview Lens');
   });
 
@@ -376,6 +530,9 @@ describe('soul plugin', () => {
     expect(status.worldview.statements.length).toBeGreaterThan(0);
     expect(status.faculties.map((faculty: { id: string }) => faculty.id)).toContain('worldview');
     expect(status.unity.statement).toContain('The soul is one');
+    expect(status.gatedTools.map((rule: { tool: string }) => rule.tool)).toContain(
+      'memory_delete_note'
+    );
   });
 
   it('checks a draft for claims without rewriting it', async () => {

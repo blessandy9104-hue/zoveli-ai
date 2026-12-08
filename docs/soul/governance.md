@@ -77,7 +77,18 @@ personality that drifts on its own.
 - Requests are scoped, single-use, and expiring (15 minutes by default).
 - `consume(id, scope)` requires an approved status, a matching scope, and an
   intact digest. It marks the request consumed.
+- Gated tools (`TOOL_APPROVAL_RULES`) require `__approval` with an approved
+  request whose scope equals the fingerprint of the tool name and canonical
+  args. `ZoveliHost.runTool` consumes it before dispatch and strips the id.
+- A missing or mismatched id fails closed; the tool does not run.
 - Unknown, denied, expired, already-used, or mismatched requests fail closed.
+
+### Approval surfaces
+
+- The CLI REPL implements `/approvals`, `/approve <id>`, and `/deny <id>`.
+- The desktop app and the MCP server do not yet expose a human approval
+  surface, so gated tools fail closed there until one is added. This is a
+  surface gap, not a silent bypass.
 
 ## Reversibility and audit
 
@@ -131,11 +142,14 @@ hide risk, remove consent, claim human status, or claim consciousness.
 - Expired or already-consumed approval → refuse.
 - Constitution conflict → refuse.
 - Ambiguous ownership or risk → stop.
-- Soul plugin unavailable → the caller must not assume approval exists.
+- Soul plugin unavailable → gated tools are refused; they never become ungated.
 
 ## Limits
 
-The gate is an enforcement point, not a sandbox. A caller that ignores it can
-still perform an action; every destructive tool should call `consume()` before
-acting. Durable approval state across restarts is future work, and forgetting
-pending requests on restart is the correct default.
+The gate is an enforcement point, not a sandbox. `ZoveliHost.runTool` refuses a
+reviewed gated tool unless it receives an approved, scope-matched `__approval`
+id; the scope is a SHA-256 fingerprint of the tool name and canonical arguments.
+Adding a gated tool means adding it to `TOOL_APPROVAL_RULES` and a test. Code
+that bypasses `runTool` (a plugin performing an action directly) is outside this
+enforcement. Durable approval state across restarts is future work, and
+forgetting pending requests on restart is the correct default.

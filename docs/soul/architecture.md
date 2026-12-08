@@ -62,6 +62,28 @@ reasoning aid. The voice is presentation.
   an approval.
 - The prompt is injected once per agent on `agent/created`.
 
+## Approval enforcement
+
+- `TOOL_APPROVAL_RULES` (`packages/soul/src/enforcement.ts`) lists the tools the
+  host gates: `memory_delete_note`, `memory_update_note`, `docs_generate`, and
+  `guard_set_policy`. `soul_status` reports the list as `gatedTools`.
+- The scope of an approval is a SHA-256 fingerprint of the tool name and its
+  canonical arguments. Approving one note deletion cannot authorize another.
+- `ZoveliHost.runTool` requires a live, approved, scope-matched `__approval` id
+  before dispatching a gated tool, then strips the id before execution.
+  Pending, denied, expired, consumed, unknown, and mismatched approvals fail
+  closed without executing the tool.
+- `soul_approval_request` accepts `tool` + `args` and derives the same scope, so
+  the model never computes the fingerprint itself. Changing the args requires a
+  new request.
+- This is a dispatch-point gate, not a sandbox: code that bypasses `runTool` is
+  outside it. New destructive or self-changing tools must be added to the
+  registry and tested. If the soul service is absent, gated tools are refused;
+  they never become ungated.
+- The CLI REPL has the human surface (`/approvals`, `/approve`, `/deny`). The
+  desktop app and the MCP server have no approval surface yet, so gated tools
+  fail closed there until one is added.
+
 ## Versioning and digests
 
 - **Constitution:** `SOUL_VERSION` 1.1.0 and a SHA-256 digest over the version

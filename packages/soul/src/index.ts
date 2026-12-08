@@ -23,6 +23,12 @@ import {
   type SoulTone,
 } from './voice.js';
 import { ApprovalGate, APPROVAL_KINDS, requiresApproval, type ApprovalKind } from './approval.js';
+import {
+  TOOL_APPROVAL_RULES,
+  approvalPromptText,
+  approvalScope,
+  type ToolApprovalRule,
+} from './enforcement.js';
 import { checkSoulClaims, claimPromptText } from './claims.js';
 import {
   TRANSFORM_LENS,
@@ -85,6 +91,16 @@ export type {
   ApprovalStatus,
   ConsumeResult,
 } from './approval.js';
+export {
+  APPROVAL_ARG,
+  TOOL_APPROVAL_RULES,
+  approvalPromptText,
+  approvalRuleFor,
+  approvalScope,
+  canonicalApprovalArgs,
+  stripApprovalArg,
+} from './enforcement.js';
+export type { ToolApprovalRule } from './enforcement.js';
 
 /** The complete soul section injected into every chat prompt. */
 export function soulPromptText(): string {
@@ -107,6 +123,8 @@ export function soulPromptText(): string {
     worldviewPromptText(),
     '',
     claimPromptText(),
+    '',
+    approvalPromptText(),
     '',
     voice,
   ].join('\n');
@@ -148,6 +166,7 @@ function createSoulTools(approvals: ApprovalGate): Tool[] {
         faculties: SOUL_FACULTIES,
         unity: SOUL_UNITY,
         worldview: worldviewStatus(),
+        gatedTools: TOOL_APPROVAL_RULES,
         pendingApprovals: approvals.pending().length,
         consciousnessClaims: findConsciousnessClaims(soulPromptText()),
         claimFindings: checkSoulClaims(soulPromptText()).findings,
@@ -197,7 +216,7 @@ function createSoulTools(approvals: ApprovalGate): Tool[] {
   const SoulApprovalRequest: Tool = {
     name: 'soul_approval_request',
     description:
-      'Ask the person to approve an irreversible, destructive, external, or self-improvement action. This only creates a pending request; it never grants approval.',
+      'Ask the person to approve an irreversible, destructive, external, or self-improvement action. For a gated tool, pass the tool name and the exact args; the scope becomes a fingerprint of that call. This only creates a pending request; it never grants approval.',
     parameters: {
       type: 'object',
       properties: {
@@ -210,23 +229,48 @@ function createSoulTools(approvals: ApprovalGate): Tool[] {
           type: 'string',
           description: 'One plain sentence describing exactly what will happen.',
         },
+        tool: {
+          type: 'string',
+          description:
+            'Gated tool name. When set, the approval is bound to the exact args provided here.',
+        },
+        args: {
+          type: 'object',
+          description: 'Exact arguments the gated tool will be called with.',
+        },
         scope: {
           type: 'string',
-          description: 'What the approval covers: a tool name, path, or change id.',
+          description:
+            'Explicit scope for actions that are not tool calls. Omit when tool and args are set.',
         },
         ttlMinutes: {
           type: 'number',
           description: 'How long the request stays valid; defaults to 15 minutes.',
         },
       },
-      required: ['kind', 'summary', 'scope'],
+      required: ['kind', 'summary'],
       additionalProperties: false,
     },
-    async execute(args: { kind: ApprovalKind; summary: string; scope: string; ttlMinutes?: number }) {
+    async execute(args: {
+      kind: ApprovalKind;
+      summary: string;
+      tool?: string;
+      args?: Record<string, unknown>;
+      scope?: string;
+      ttlMinutes?: number;
+    }) {
+      const tool = typeof args.tool === 'string' ? args.tool.trim() : '';
+      let scope = typeof args.scope === 'string' ? args.scope.trim() : '';
+      if (tool) scope = approvalScope(tool, args.args ?? {});
+      if (!scope) {
+        throw new Error(
+          'approval scope is required: pass the gated tool name and its exact args, or an explicit scope'
+        );
+      }
       return approvals.request({
         kind: args.kind,
         summary: args.summary,
-        scope: args.scope,
+        scope,
         ttlMs: args.ttlMinutes === undefined ? undefined : Math.round(args.ttlMinutes * 60_000),
       });
     },
@@ -262,6 +306,7 @@ export interface SoulService {
   unity: typeof SOUL_UNITY;
   worldview: WorldviewLens;
   approvals: ApprovalGate;
+  gatedTools: readonly ToolApprovalRule[];
   status: () => {
     version: string;
     digest: string;
@@ -293,6 +338,7 @@ export const zoveliSoul = definePlugin({
       unity: SOUL_UNITY,
       worldview: TRANSFORM_LENS,
       approvals,
+      gatedTools: TOOL_APPROVAL_RULES,
       status: () => ({
         version: SOUL_VERSION,
         digest: constitutionDigest(),

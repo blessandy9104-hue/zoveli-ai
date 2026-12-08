@@ -118,9 +118,12 @@ software boundary.
 - The default plugin count grows from 26 to 27.
 - Approval state is in-process and per-session. Durable, cross-process approval
   state is future work; a restart correctly forgets pending requests.
-- The gate is an enforcement point, not a sandbox. Callers that ignore it can
-  still act; wiring every destructive tool through `consume()` is follow-up
-  work.
+- The gate is enforced at the host dispatch point for reviewed tools
+  (`memory_delete_note`, `memory_update_note`, `docs_generate`,
+  `guard_set_policy`). A call must carry an approved, scope-matched
+  `__approval` id; the scope fingerprints the exact tool and args. This is still
+  a dispatch-point gate, not a sandbox: code that bypasses `runTool` is outside
+  it, and new gated tools require a registry entry and tests.
 - The claim checker is advisory and can flag quoted or hypothetical language.
   It is a prompt to check, not an automatic rejection.
 
@@ -132,7 +135,9 @@ non-runtime, voice rules reject hype, pressure, and dependency language, claim
 checks catch identity, authority, action, and capability overreach without
 flagging denials or future actions, and the approval gate enforces pending →
 approved → consumed with expiry and scope checks. It also asserts that no
-approve/deny tool is registered.
+approve/deny tool is registered, and that a gated tool refuses to run without a
+live approval, rejects a scope mismatch, executes once after human approval, and
+strips the approval id before dispatch.
 
 ## Related
 

@@ -35,8 +35,10 @@ Rules for core:
   [ADR 008](adr/008-self-efficiency.md).
 - The soul plugin carries the constructed constitution, creed, voice, claim
   checks, and a labeled worldview lens, and provides an explicit approval gate
-  for irreversible, external, or self-improvement actions. The model can
-  request approval; only a human surface (`/approve` or `/deny`) can decide. See
+  for irreversible, external, or self-improvement actions. Reviewed destructive
+  tools are gated at host dispatch and need an approved, scope-matched
+  `__approval` id. The model can request approval; only a human surface
+  (`/approve` or `/deny`) can decide. See
   [ADR 010](adr/010-constructed-soul.md),
   [ADR 011](adr/011-worldview-lens.md), and
   [the soul architecture](soul/architecture.md).

@@ -6,6 +6,7 @@ import {
   zoveliGuard,
 } from '../../packages/guard/src/index';
 import { redactSecrets, zoveliSecscan } from '../../packages/secscan/src/index';
+import { zoveliSoul } from '../../packages/soul/src/index';
 import { ZoveliHost } from '../../packages/host/src/host';
 import { createMockContext } from '../setup';
 import { mkdtempSync, writeFileSync, rmSync } from 'fs';
@@ -85,13 +86,34 @@ describe('host guard enforcement', () => {
     expect(stats.recent[0].error).toContain('blocked by guard');
   });
 
-  it('guard_set_policy switches enforcement live', async () => {
+  it('guard_set_policy switches enforcement live only after approval', async () => {
     const host = new ZoveliHost();
-    host.mount([zoveliGuard as any, shellPlugin() as any]);
+    host.mount([zoveliSoul as any, zoveliGuard as any, shellPlugin() as any]);
     expect(host.tools().some((t) => t.name === 'guard_set_policy')).toBe(true);
-    await expect(host.runTool('guard_set_policy', { policy: 'permissive' })).resolves.toEqual({ ok: true, policy: 'permissive' });
+
+    const request = (await host.runTool('soul_approval_request', {
+      kind: 'self-improvement',
+      summary: 'Set the guard policy to permissive.',
+      tool: 'guard_set_policy',
+      args: { policy: 'permissive' },
+    })) as any;
+    (host.ctx.get('soul') as any).approvals.decide(request.id, 'approved', 'user');
+
+    await expect(
+      host.runTool('guard_set_policy', { policy: 'permissive', __approval: request.id })
+    ).resolves.toEqual({ ok: true, policy: 'permissive' });
     await expect(host.runTool('shell_exec', { command: 'rm -rf /tmp/x' })).resolves.toBe('ran:rm -rf /tmp/x');
-    await expect(host.runTool('guard_set_policy', { policy: 'nope' })).rejects.toThrow('unknown policy');
+
+    const invalid = (await host.runTool('soul_approval_request', {
+      kind: 'self-improvement',
+      summary: 'Try an unknown guard policy.',
+      tool: 'guard_set_policy',
+      args: { policy: 'nope' },
+    })) as any;
+    (host.ctx.get('soul') as any).approvals.decide(invalid.id, 'approved', 'user');
+    await expect(
+      host.runTool('guard_set_policy', { policy: 'nope', __approval: invalid.id })
+    ).rejects.toThrow('unknown policy');
   });
 
   it('allows benign shell_exec when guard is mounted', async () => {

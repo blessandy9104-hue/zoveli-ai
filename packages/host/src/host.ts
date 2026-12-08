@@ -1,6 +1,7 @@
 import { assertPlugins, type ZoveliContext, type ZoveliPlugin, type Tool } from '@deepseek-ai/dsh-core';
 import { checkToolCall, defaultPolicy } from '@zoveli/guard';
 import { redactSecrets } from '@zoveli/secscan';
+import { APPROVAL_ARG, approvalRuleFor, approvalScope, stripApprovalArg } from '@zoveli/soul';
 import {
   StructuredLogSink,
   resolveStructuredLog,
@@ -224,6 +225,39 @@ export class ZoveliHost {
         if (!verdict.allowed) throw new Error(verdict.message);
       }
       tool = this.getTool(name);
+      // Soul enforcement: a reviewed gated tool requires a live, matching,
+      // single-use approval before dispatch. The gate is mandatory: if the
+      // soul service is absent, gated tools are refused rather than ungated.
+      const rule = approvalRuleFor(name);
+      if (rule) {
+        const soul = this.ctx.get?.('soul') as
+          | {
+              approvals?: {
+                consume: (id: string, scope?: string) => { ok: boolean; reason: string };
+              };
+            }
+          | undefined;
+        if (!soul?.approvals) {
+          throw new Error(
+            `tool "${name}" ${rule.reason} and requires the soul approval gate, ` +
+              'but the soul service is not mounted. Refusing to run.'
+          );
+        }
+        const approvalId = (args as Record<string, unknown> | undefined)?.[APPROVAL_ARG];
+        if (typeof approvalId !== 'string' || approvalId.trim() === '') {
+          throw new Error(
+            `tool "${name}" ${rule.reason} and requires approval. ` +
+              'Call soul_approval_request with the tool name and exact args, ' +
+              'then retry with "__approval": "<id>" after the person approves.'
+          );
+        }
+        const cleanArgs = stripApprovalArg(args);
+        const consumed = soul.approvals.consume(approvalId.trim(), approvalScope(name, cleanArgs));
+        if (!consumed.ok) {
+          throw new Error(`approval refused for tool "${name}": ${consumed.reason}`);
+        }
+        args = cleanArgs;
+      }
       const result = await tool.execute(args);
       this.recordToolCall(tool, Date.now() - startedAt);
       return result;
