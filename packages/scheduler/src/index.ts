@@ -1,8 +1,10 @@
 import { definePlugin } from '@deepseek-ai/dsh-core';
 import {
   MAINTENANCE_CADENCES,
+  MaintenanceLoop,
   MaintenanceOrchestrator,
   type MaintenanceCadence,
+  type MaintenanceLoopStartOptions,
   type MaintenanceToolRunner,
 } from './maintenance.js';
 
@@ -68,15 +70,22 @@ export const zoveliScheduler = definePlugin({
     const maintenance = new MaintenanceOrchestrator(
       () => ctx.get?.('tool-runner') as MaintenanceToolRunner | undefined
     );
+    // The loop is opt-in and host-driven. It never runs a mutating job: it only
+    // calls tick(), which skips them and reports them as due.
+    const loop = new MaintenanceLoop(() => maintenance.tick());
+    const status = () => ({ ...maintenance.status(), loop: loop.status() });
 
     ctx.provide('scheduler', { schedule });
     ctx.provide('maintenance', {
-      status: () => maintenance.status(),
+      status,
       tick: () => maintenance.tick(),
       run: (job: string, approval?: string) => maintenance.run(job, approval),
       schedule: (input: { job: string; enabled?: boolean; cadence?: MaintenanceCadence }) =>
         maintenance.schedule(input),
       jobs: () => maintenance.status().jobs,
+      startLoop: (options?: MaintenanceLoopStartOptions) => loop.start(options),
+      stopLoop: () => loop.stop(),
+      loopStatus: () => loop.status(),
     });
 
     ctx.register('scheduler-tools', [
@@ -111,10 +120,10 @@ export const zoveliScheduler = definePlugin({
       {
         name: 'maintenance_status',
         description:
-          'Show the body, mind, and skin maintenance catalog: cadence, enabled state, due jobs, and last outcome. Read-only.',
+          'Show the body, mind, and skin maintenance catalog: cadence, enabled state, due jobs, last outcomes, and automatic loop state. Read-only.',
         parameters: { type: 'object', properties: {}, additionalProperties: false },
         async execute() {
-          return maintenance.status();
+          return status();
         },
       },
       {
@@ -175,9 +184,12 @@ export const zoveliScheduler = definePlugin({
 export default zoveliScheduler;
 export {
   CADENCE_MS,
+  DEFAULT_MAINTENANCE_INTERVAL_MS,
   DEFAULT_MAINTENANCE_JOBS,
   MAINTENANCE_CADENCES,
   MAINTENANCE_DOMAINS,
+  MIN_MAINTENANCE_INTERVAL_MS,
+  MaintenanceLoop,
   MaintenanceOrchestrator,
 } from './maintenance.js';
 export type {
@@ -185,6 +197,9 @@ export type {
   MaintenanceDomain,
   MaintenanceJob,
   MaintenanceJobStatus,
+  MaintenanceLoopOptions,
+  MaintenanceLoopStartOptions,
+  MaintenanceLoopStatus,
   MaintenanceMode,
   MaintenanceOptions,
   MaintenanceOutcome,

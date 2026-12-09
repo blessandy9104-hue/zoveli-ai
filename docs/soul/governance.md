@@ -159,6 +159,8 @@ hide risk, remove consent, claim human status, or claim consciousness.
   a tool directly.
 - Mutating maintenance without a live approval id → refused; it never runs
   automatically.
+- Automatic maintenance → only due read-only jobs run. Mutating jobs stay due
+  and remain manual; the loop never asks for approval and never approves itself.
 
 ## Limits
 

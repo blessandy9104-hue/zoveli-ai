@@ -22,6 +22,26 @@ for real code delivery; otherwise codes print to the server console. A
 configured `ZOVELI_API_TOKEN` lets machine clients bypass the session gate
 with a bearer token.
 
+## Automatic maintenance
+
+The desktop can run the scheduler's read-only maintenance checks on an
+interval. It is off by default:
+
+```bash
+ZOVELI_MAINTENANCE_LOOP=1 pnpm --filter @zoveli/desktop start
+```
+
+- `ZOVELI_MAINTENANCE_INTERVAL_MS` sets the tick interval. Default `60000`;
+  minimum `10000`.
+- The first check runs at startup. The loop can only run due **read-only**
+  body, mind, and skin jobs. Mutating jobs stay due and still require
+  `maintenance_run` with a human approval id.
+- Overlapping checks are skipped, failures are reported in
+  `maintenance_status.loop`, and the loop stops when the server shuts down.
+- There is no model-callable start or stop. See
+  [soul maintenance](../soul/maintenance.md) and
+  [ADR 014](../adr/014-maintenance-loop.md).
+
 ## Verify without a window
 
 ```bash

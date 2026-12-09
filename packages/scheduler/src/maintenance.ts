@@ -82,6 +82,40 @@ export interface MaintenanceTickReport {
   skipped: { job: string; mode: MaintenanceMode; reason: string }[];
 }
 
+/** Default interval for a host-driven maintenance loop. */
+export const DEFAULT_MAINTENANCE_INTERVAL_MS = 60_000;
+/** The loop refuses intervals below one second. */
+export const MIN_MAINTENANCE_INTERVAL_MS = 1_000;
+
+export interface MaintenanceLoopStatus {
+  running: boolean;
+  intervalMs: number | null;
+  inFlight: boolean;
+  /** Completed loop invocations. */
+  checks: number;
+  /** Invocations skipped because the previous one was still running. */
+  skipped: number;
+  lastCheckAt: string | null;
+  lastCheckOk: boolean | null;
+  lastError: string | null;
+}
+
+export interface MaintenanceLoopStartOptions {
+  intervalMs?: number;
+  runImmediately?: boolean;
+}
+
+export interface MaintenanceLoopOptions {
+  /** Injected clock for status timestamps; defaults to `Date.now`. */
+  now?: () => number;
+  /** Run one check as soon as the loop starts. Defaults to true. */
+  runImmediately?: boolean;
+  /** Injected timer, mostly for tests. */
+  setInterval?: (callback: () => void, ms: number) => unknown;
+  clearInterval?: (handle: unknown) => void;
+  onError?: (error: unknown) => void;
+}
+
 export const MAINTENANCE_DOMAINS: Readonly<Record<MaintenanceDomain, string>> = {
   body: 'Machine and runtime resources: memory, disk, CPU, and overall runtime health.',
   mind: 'Memory and knowledge: note index, knowledge graph, and note hygiene.',
@@ -423,4 +457,128 @@ export class MaintenanceOrchestrator {
   private view(): MaintenanceJobStatus[] {
     return [...this.states.values()].map((job) => this.statusFor(job));
   }
+}
+
+/**
+ * Opt-in timer around `MaintenanceOrchestrator.tick()`. The orchestrator stays
+ * timer-free; a host (currently the desktop server) decides whether to start
+ * this loop. The loop can only trigger the same read-only tick path, so it
+ * cannot run a mutating job or bypass approval.
+ */
+export class MaintenanceLoop {
+  private readonly tick: () => Promise<unknown>;
+  private readonly now: () => number;
+  private readonly setIntervalFn: (callback: () => void, ms: number) => unknown;
+  private readonly clearIntervalFn: (handle: unknown) => void;
+  private readonly defaultRunImmediately: boolean;
+  private readonly onError?: (error: unknown) => void;
+  private handle: unknown = null;
+  private running = false;
+  private inFlight = false;
+  private intervalMs: number | null = null;
+  private lastCheckAt: number | null = null;
+  private lastCheckOk: boolean | null = null;
+  private lastError: string | null = null;
+  private checks = 0;
+  private skipped = 0;
+
+  constructor(tick: () => Promise<unknown>, options: MaintenanceLoopOptions = {}) {
+    this.tick = tick;
+    this.now = options.now ?? (() => Date.now());
+    this.setIntervalFn = options.setInterval ?? ((callback, ms) => setInterval(callback, ms));
+    this.clearIntervalFn =
+      options.clearInterval ??
+      ((handle) => clearInterval(handle as ReturnType<typeof setInterval>));
+    this.defaultRunImmediately = options.runImmediately ?? true;
+    this.onError = options.onError;
+  }
+
+  /** Start the timer. Calling start while running is a no-op. */
+  start(options: MaintenanceLoopStartOptions = {}): MaintenanceLoopStatus {
+    if (this.running) return this.status();
+    const intervalMs = maintenanceLoopInterval(
+      options.intervalMs ?? DEFAULT_MAINTENANCE_INTERVAL_MS
+    );
+    this.intervalMs = intervalMs;
+    this.running = true;
+    try {
+      this.handle = this.setIntervalFn(() => {
+        void this.runTick();
+      }, intervalMs);
+    } catch (error) {
+      this.running = false;
+      this.intervalMs = null;
+      throw error;
+    }
+    // A host loop should never keep the process alive by itself.
+    const unref = (this.handle as { unref?: () => void } | null)?.unref;
+    if (typeof unref === 'function') {
+      try {
+        unref.call(this.handle);
+      } catch {
+        // An unusual timer handle must not prevent the loop from starting.
+      }
+    }
+    if (options.runImmediately ?? this.defaultRunImmediately) {
+      void this.runTick();
+    }
+    return this.status();
+  }
+
+  /** Stop the timer. An in-flight check is allowed to finish. */
+  stop(): MaintenanceLoopStatus {
+    if (this.handle !== null) {
+      this.clearIntervalFn(this.handle);
+      this.handle = null;
+    }
+    this.running = false;
+    return this.status();
+  }
+
+  status(): MaintenanceLoopStatus {
+    return {
+      running: this.running,
+      intervalMs: this.intervalMs,
+      inFlight: this.inFlight,
+      checks: this.checks,
+      skipped: this.skipped,
+      lastCheckAt: this.lastCheckAt === null ? null : iso(this.lastCheckAt),
+      lastCheckOk: this.lastCheckOk,
+      lastError: this.lastError,
+    };
+  }
+
+  private async runTick(): Promise<void> {
+    if (this.inFlight) {
+      this.skipped += 1;
+      return;
+    }
+    this.inFlight = true;
+    try {
+      await this.tick();
+      this.lastCheckOk = true;
+      this.lastError = null;
+    } catch (error) {
+      this.lastCheckOk = false;
+      this.lastError = errorText(error, 200);
+      try {
+        this.onError?.(error);
+      } catch {
+        // A logging callback must never break the timer.
+      }
+    } finally {
+      this.inFlight = false;
+      this.checks += 1;
+      this.lastCheckAt = this.now();
+    }
+  }
+}
+
+function maintenanceLoopInterval(intervalMs: number): number {
+  if (!Number.isFinite(intervalMs) || intervalMs < MIN_MAINTENANCE_INTERVAL_MS) {
+    throw new Error(
+      `maintenance loop interval must be at least ${MIN_MAINTENANCE_INTERVAL_MS} ms`
+    );
+  }
+  return Math.floor(intervalMs);
 }

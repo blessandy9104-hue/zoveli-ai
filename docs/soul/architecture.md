@@ -89,6 +89,9 @@ reasoning aid. The voice is presentation.
   with guidance for the desktop or CLI surface.
 - Plugins that orchestrate other tools use the host `tool-runner` provider, so
   nested calls still pass through guard policies and the soul gate.
+- The desktop can start an opt-in maintenance loop that calls
+  `maintenance_tick`. It only runs due read-only jobs; mutating jobs stay
+  manual and approval-gated. See `docs/soul/maintenance.md`.
 
 ## Versioning and digests
 
@@ -152,3 +155,4 @@ reasoning aid. The voice is presentation.
 - `docs/adr/011-worldview-lens.md`
 - `docs/adr/012-body-atlas.md`
 - `docs/adr/013-scheduled-maintenance.md`
+- `docs/adr/014-maintenance-loop.md`

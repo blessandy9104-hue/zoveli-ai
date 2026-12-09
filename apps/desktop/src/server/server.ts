@@ -14,6 +14,7 @@ import { onboardingMarkup } from './onboarding.js';
 import { renderHomePage } from './pages.js';
 import { createRequestHandler } from './routes.js';
 import { originForHost } from './security.js';
+import { startMaintenanceLoop } from './maintenance-loop.js';
 
 const PORT = parseInt(process.env.PORT || '3080', 10);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -47,6 +48,9 @@ async function main(): Promise<void> {
   const host = new ZoveliHost();
   const agent = host.mount([...resolvePlugins(), zoveliAuth]);
   const systemSections = agent.systemSections;
+  // Opt-in: the default is no background work. When enabled, the loop calls
+  // the read-only maintenance tick; mutating jobs still need explicit approval.
+  const maintenanceLoop = startMaintenanceLoop(host);
   // Any API key wins; otherwise a free local Ollama server when one answers;
   // otherwise tools-only offline mode (probe refuses instantly when absent).
   const chatCfg = await resolveChatConfig();
@@ -87,6 +91,7 @@ async function main(): Promise<void> {
   });
 
   const shutdown = () => {
+    maintenanceLoop.stop();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 2000).unref();
   };

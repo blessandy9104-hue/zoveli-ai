@@ -34,7 +34,7 @@ soul approval gate still apply to nested calls.
 ## Tools
 
 - `maintenance_status` — read-only view of the catalog, cadence, enabled state,
-  due jobs, last tick, and last outcome.
+  due jobs, last tick, last outcomes, and the loop state if a host runs one.
 - `maintenance_tick` — run every due read-only job; report due **mutating** jobs
   without running them.
 - `maintenance_run` — run one job on demand. Mutating jobs require
@@ -45,9 +45,9 @@ soul approval gate still apply to nested calls.
 ## Defaults and limits
 
 - Read-only by default. Every default job is `read-only`.
-- The orchestrator is a clock-injected coordinator, not a daemon. It never
-  spawns a timer by itself; a host, CLI, or future desktop scheduler calls
-  `maintenance_tick`.
+- The orchestrator is a clock-injected coordinator. It never spawns a timer
+  itself; a host can run the opt-in loop below, or a person or model can call
+  `maintenance_tick` directly.
 - A mutating job is never run automatically. `maintenance_tick` skips it and
   reports it as due.
 - A mutating job must target a gated tool. If it does not, `maintenance_run`
@@ -60,6 +60,30 @@ soul approval gate still apply to nested calls.
   jobs. The next tick retries it on cadence.
 - The tick is not a security boundary by itself; it is a coordinator. The host
   gate remains the enforcement point for every mutating call.
+
+## Automatic loop (desktop, opt-in)
+
+The desktop server can call `maintenance_tick` on an interval. It is off by
+default and controlled only by host configuration:
+
+| Variable | Meaning |
+|---|---|
+| `ZOVELI_MAINTENANCE_LOOP=1` | Enable the loop (`1`, `true`, `yes`, or `on`). |
+| `ZOVELI_MAINTENANCE_INTERVAL_MS` | Tick interval in milliseconds. Default `60000`; minimum `10000`. |
+
+- The first check runs at startup; later checks follow the interval.
+- The loop only runs due **read-only** jobs. It never runs a mutating job, never
+  asks for approval, and never changes a schedule.
+- Overlapping checks are skipped and counted; a failing check records a bounded
+  error and does not stop the timer.
+- The timer is unref'd, so it never keeps the process alive by itself, and the
+  desktop stops it on shutdown.
+- There is no model-callable start or stop tool. Enabling background work is a
+  host decision, not a tool call.
+- `maintenance_status.loop` reports `running`, `intervalMs`, `inFlight`,
+  `checks`, `skipped`, `lastCheckAt`, `lastCheckOk`, and `lastError`.
+  `lastCheckOk` means the tick invocation completed; per-job results remain in
+  each job's `lastOutcome`.
 
 ## Approval flow for a mutating job
 
@@ -77,3 +101,4 @@ If approval is missing or invalid, the tool does not run.
 - `docs/soul/architecture.md`
 - `docs/soul/governance.md`
 - `docs/adr/013-scheduled-maintenance.md`
+- `docs/adr/014-maintenance-loop.md`

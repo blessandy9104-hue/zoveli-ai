@@ -50,7 +50,8 @@ Rules for core:
 - The scheduler plugin prioritizes tasks and exposes a clock-injected
   maintenance catalog across body, mind, and skin. Every default job is
   read-only; mutating jobs and schedule changes need explicit approval through
-  the same gate. See [soul maintenance](soul/maintenance.md).
+  the same gate. The desktop can run the catalog on an opt-in interval; the
+  loop only runs read-only jobs. See [soul maintenance](soul/maintenance.md).
 - Changes should include tests; breaking changes need an ADR entry.
 - New packages start as experimental — promotion to core needs an ADR
   and maintainer sign-off.

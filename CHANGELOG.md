@@ -11,6 +11,12 @@ the new section **before** running `pnpm release:check --release`.
 
 ### Added
 
+- Add an opt-in desktop maintenance loop. `ZOVELI_MAINTENANCE_LOOP=1` calls
+  `maintenance_tick` every 60 seconds by default
+  (`ZOVELI_MAINTENANCE_INTERVAL_MS`, minimum 10 seconds). Only due read-only
+  body, mind, and skin jobs run; mutating jobs remain approval-gated. The loop
+  skips overlapping checks, records the last check and error, is unref'd, and
+  stops on shutdown. `maintenance_status.loop` exposes its state.
 - Add three honest numeric specialists to mathcore, routed through the
   existing number, calculus and geometry domains: `zeta` (Riemann zeta at a
   numeric real or complex argument, computed twice and cross-checked against

@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   DEFAULT_MAINTENANCE_JOBS,
   MAINTENANCE_CADENCES,
+  MaintenanceLoop,
   MaintenanceOrchestrator,
   type MaintenanceJob,
   type MaintenanceToolRunner,
@@ -13,6 +14,7 @@ import { ZoveliHost, gatedRule } from '../../packages/host/src/index';
 import { zoveliSoul } from '../../packages/soul/src/index';
 import { zoveliDocgen } from '../../packages/docgen/src/index';
 import { zoveliScheduler } from '../../packages/scheduler/src/index';
+import { createMockContext } from '../setup';
 
 function fakeRunner(
   onRun: (name: string, args?: Record<string, unknown>) => unknown = () => ({ ok: true })
@@ -238,5 +240,78 @@ describe('maintenance through the real host', () => {
     const status = (await host.runTool('maintenance_status', {})) as any;
     expect(status.domains).toMatchObject({ body: expect.any(String), mind: expect.any(String), skin: expect.any(String) });
     expect(status.jobs.find((job: any) => job.id === 'body-budget')?.cadence).toBe('daily');
+    expect(status.loop).toMatchObject({ running: false, intervalMs: null });
+  });
+
+  it('exposes an opt-in loop on the maintenance service', () => {
+    const host = new ZoveliHost({ eventLog: null });
+    host.mount([zoveliSoul, zoveliScheduler]);
+    const service = host.ctx.get('maintenance') as any;
+
+    const started = service.startLoop({ intervalMs: 1_000, runImmediately: false });
+    expect(started).toMatchObject({ running: true, intervalMs: 1_000, inFlight: false });
+    expect(service.status().loop).toMatchObject({ running: true, intervalMs: 1_000 });
+
+    service.stopLoop();
+    expect(service.status().loop.running).toBe(false);
+  });
+
+  it('the scheduler service loop runs the due read-only catalog once', async () => {
+    const { calls, runner } = fakeRunner();
+    const ctx = createMockContext({
+      get: (key: string) => (key === 'tool-runner' ? runner : undefined),
+    });
+    zoveliScheduler.setup(ctx);
+    const service = ctx.provide.mock.calls.find(([key]) => key === 'maintenance')?.[1] as any;
+
+    service.startLoop({ intervalMs: 1_000, runImmediately: true });
+    await vi.waitFor(() => expect(service.loopStatus().checks).toBe(1));
+
+    expect(calls.map((call) => call.name).sort()).toEqual(
+      DEFAULT_MAINTENANCE_JOBS.map((job) => job.tool).sort()
+    );
+    expect(service.loopStatus()).toMatchObject({
+      running: true,
+      inFlight: false,
+      lastCheckOk: true,
+      lastError: null,
+    });
+    service.stopLoop();
+  });
+
+  it('the loop drives tick and never runs a due mutating job', async () => {
+    const read: MaintenanceJob = {
+      id: 'read-check',
+      domain: 'body',
+      tool: 'sysinfo_check',
+      args: {},
+      cadence: 'hourly',
+      mode: 'read-only',
+      summary: 'Read-only check.',
+    };
+    const write: MaintenanceJob = {
+      id: 'write-check',
+      domain: 'mind',
+      tool: 'docs_generate',
+      args: {},
+      cadence: 'hourly',
+      mode: 'mutating',
+      summary: 'Mutating check.',
+    };
+    const { calls, runner } = fakeRunner();
+    const orch = new MaintenanceOrchestrator(() => runner, { now: () => 1, jobs: [read, write] });
+    const loop = new MaintenanceLoop(() => orch.tick(), {
+      now: () => 1,
+      setInterval: () => 1,
+      clearInterval: () => {},
+    });
+
+    loop.start({ intervalMs: 1_000, runImmediately: true });
+    await vi.waitFor(() => expect(loop.status().checks).toBe(1));
+
+    expect(calls.map((call) => call.name)).toEqual(['sysinfo_check']);
+    expect(orch.status(1).due).toContain('write-check');
+    expect(loop.status()).toMatchObject({ lastCheckOk: true, inFlight: false });
+    loop.stop();
   });
 });

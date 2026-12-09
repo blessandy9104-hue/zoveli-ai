@@ -57,12 +57,15 @@ internals.
 ### Negative
 
 - In-memory schedules reset on restart.
-- A host or interface must call `maintenance_tick`; there is no built-in timer.
+- The orchestrator has no built-in timer. A host must call `maintenance_tick`;
+  the desktop offers an opt-in loop (ADR 014), but the coordinator stays
+  timer-free.
 - A mutating job adds prompt and approval complexity.
 
 ### Mitigation
 
-- Document the non-daemon design and the reset behavior.
+- Document the non-daemon design, the opt-in desktop loop, and the reset
+  behavior.
 - Keep every default job read-only.
 - Test the missing-runner path, the ungated-mutating-job path, and the real-host
   approval path.
@@ -81,5 +84,6 @@ internals.
 
 - ADR 010 — constructed soul layer
 - ADR 012 — body atlas
+- ADR 014 — opt-in desktop maintenance loop
 - `docs/soul/maintenance.md`
 - `docs/soul/governance.md`
