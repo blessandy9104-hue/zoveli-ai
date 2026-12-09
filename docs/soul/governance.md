@@ -13,12 +13,12 @@ personality that drifts on its own.
 - The constitution has a semantic version and a SHA-256 digest over its
   commitments (`constitutionDigest()`).
 - The worldview lens has its own version and digest (`worldviewDigest()`). The
-  two digests are independent: changing the lens does not change the
-  constitution digest, and changing the constitution does not change the lens
-  digest.
+  body atlas has a separate version and digest (`bodyAtlasDigest()`). The
+  digests are independent: changing one does not change the constitution digest
+  or the other lens digest.
 - `soul_status` reports the constitution version and digest, the lens version
-  and digest, commitments, boundaries, claim findings, and any pending
-  approvals.
+  and digest, the body-atlas version and digest, commitments, boundaries, claim
+  findings, and any pending approvals.
 - An unexpected digest is a review trigger. It is never auto-accepted at
   runtime.
 - Persona and tone changes may alter presentation; they cannot alter the
@@ -59,8 +59,8 @@ personality that drifts on its own.
 
 - Constitution changes require an ADR, a version bump, a new constitution
   digest, tests, and explicit maintainer approval.
-- Worldview-lens changes require a reviewed change, a lens version bump, a new
-  lens digest, and tests.
+- Worldview-lens or body-atlas changes require a reviewed change, a version bump,
+  a new digest, and tests.
 - Voice, relationship, and governance changes require a reviewed change and
   tests.
 - No runtime code path edits the constitution, approves its own improvement, or
@@ -80,15 +80,25 @@ personality that drifts on its own.
 - Gated tools (`TOOL_APPROVAL_RULES`) require `__approval` with an approved
   request whose scope equals the fingerprint of the tool name and canonical
   args. `ZoveliHost.runTool` consumes it before dispatch and strips the id.
+- The registry includes `memory_delete_note`, `memory_update_note`,
+  `docs_generate`, `guard_set_policy`, and `maintenance_schedule`.
 - A missing or mismatched id fails closed; the tool does not run.
 - Unknown, denied, expired, already-used, or mismatched requests fail closed.
 
 ### Approval surfaces
 
 - The CLI REPL implements `/approvals`, `/approve <id>`, and `/deny <id>`.
-- The desktop app and the MCP server do not yet expose a human approval
-  surface, so gated tools fail closed there until one is added. This is a
-  surface gap, not a silent bypass.
+- The desktop app exposes authenticated `GET /api/approvals` and
+  `POST /api/approvals/decide`, with a pending-approvals panel and polling. The
+  decision actor is the signed-in session email, or `local-user` when the
+  local-first mode has no account.
+- The MCP server uses client elicitation when the client supports it. If the
+  client does not, gated tools fail closed with instructions to use the desktop
+  panel, the CLI, or `soul_approval_request` plus `__approval` after a human
+  decision. The model never approves its own request.
+- Scheduled maintenance uses the same surfaces. `maintenance_schedule` is gated,
+  and a mutating maintenance job needs its own `__approval` id for the
+  underlying tool call (see `docs/soul/maintenance.md`).
 
 ## Reversibility and audit
 
@@ -143,6 +153,12 @@ hide risk, remove consent, claim human status, or claim consciousness.
 - Constitution conflict → refuse.
 - Ambiguous ownership or risk → stop.
 - Soul plugin unavailable → gated tools are refused; they never become ungated.
+- MCP client without elicitation → gated tools are refused with actionable
+  guidance, never run unapproved.
+- Maintenance without a host tool runner → refused; the orchestrator never calls
+  a tool directly.
+- Mutating maintenance without a live approval id → refused; it never runs
+  automatically.
 
 ## Limits
 

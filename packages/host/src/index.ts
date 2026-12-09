@@ -93,6 +93,8 @@ export async function boot(): Promise<void> {
 
 export { ZoveliHost } from './host.js';
 export type { HostOptions, ToolCallTrace, ToolCallStats } from './host.js';
+export { APPROVAL_ARG, TOOL_APPROVAL_RULES, approvalRuleFor as gatedRule } from '@zoveli/soul';
+export type { ToolApprovalRule } from '@zoveli/soul';
 export { StructuredLogSink, resolveStructuredLog } from './structured-log.js';
 export type { StructuredLogOptions, StructuredLogStats } from './structured-log.js';
 export {

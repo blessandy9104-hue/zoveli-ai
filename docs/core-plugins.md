@@ -34,14 +34,23 @@ Rules for core:
   tracing stays opt-in via `ZOVELI_TRACE_LOG`. See
   [ADR 008](adr/008-self-efficiency.md).
 - The soul plugin carries the constructed constitution, creed, voice, claim
-  checks, and a labeled worldview lens, and provides an explicit approval gate
-  for irreversible, external, or self-improvement actions. Reviewed destructive
-  tools are gated at host dispatch and need an approved, scope-matched
-  `__approval` id. The model can request approval; only a human surface
-  (`/approve` or `/deny`) can decide. See
+  checks, a labeled worldview lens, and a labeled body atlas. The atlas is a
+  metaphor sub-lens of the worldview faculty, not a ninth faculty. The plugin
+  provides an explicit approval gate for irreversible, external, or
+  self-improvement actions. Reviewed destructive tools are gated at host
+  dispatch and need an approved, scope-matched `__approval` id. The model can
+  request approval; only a human surface can decide: the CLI (`/approve` or
+  `/deny`), the desktop Approvals panel, or MCP elicitation when the client
+  supports it. See
   [ADR 010](adr/010-constructed-soul.md),
-  [ADR 011](adr/011-worldview-lens.md), and
+  [ADR 011](adr/011-worldview-lens.md),
+  [ADR 012](adr/012-body-atlas.md),
+  [ADR 013](adr/013-scheduled-maintenance.md), and
   [the soul architecture](soul/architecture.md).
+- The scheduler plugin prioritizes tasks and exposes a clock-injected
+  maintenance catalog across body, mind, and skin. Every default job is
+  read-only; mutating jobs and schedule changes need explicit approval through
+  the same gate. See [soul maintenance](soul/maintenance.md).
 - Changes should include tests; breaking changes need an ADR entry.
 - New packages start as experimental — promotion to core needs an ADR
   and maintainer sign-off.

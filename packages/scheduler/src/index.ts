@@ -1,4 +1,10 @@
 import { definePlugin } from '@deepseek-ai/dsh-core';
+import {
+  MAINTENANCE_CADENCES,
+  MaintenanceOrchestrator,
+  type MaintenanceCadence,
+  type MaintenanceToolRunner,
+} from './maintenance.js';
 
 interface TaskInput {
   title: string;
@@ -20,7 +26,8 @@ const ENERGY_W = { low: 1, medium: 2, high: 3 } as const;
 
 export const zoveliScheduler = definePlugin({
   name: 'zoveli-scheduler',
-  description: 'Energy-aware task prioritization and time-blocking',
+  description:
+    'Energy-aware task prioritization, time-blocking, and scheduled read-only maintenance',
 
   setup(ctx) {
     function schedule(tasks: TaskInput[], now = new Date()): ScheduledTask[] {
@@ -56,7 +63,21 @@ export const zoveliScheduler = definePlugin({
         .sort((a, b) => b.score - a.score);
     }
 
+    // The runner is resolved lazily: the host provides it before mounting, and
+    // tests can supply a fake. Nested calls still pass through host enforcement.
+    const maintenance = new MaintenanceOrchestrator(
+      () => ctx.get?.('tool-runner') as MaintenanceToolRunner | undefined
+    );
+
     ctx.provide('scheduler', { schedule });
+    ctx.provide('maintenance', {
+      status: () => maintenance.status(),
+      tick: () => maintenance.tick(),
+      run: (job: string, approval?: string) => maintenance.run(job, approval),
+      schedule: (input: { job: string; enabled?: boolean; cadence?: MaintenanceCadence }) =>
+        maintenance.schedule(input),
+      jobs: () => maintenance.status().jobs,
+    });
 
     ctx.register('scheduler-tools', [
       {
@@ -87,10 +108,88 @@ export const zoveliScheduler = definePlugin({
           return { scheduled: schedule(tasks) };
         },
       },
+      {
+        name: 'maintenance_status',
+        description:
+          'Show the body, mind, and skin maintenance catalog: cadence, enabled state, due jobs, and last outcome. Read-only.',
+        parameters: { type: 'object', properties: {}, additionalProperties: false },
+        async execute() {
+          return maintenance.status();
+        },
+      },
+      {
+        name: 'maintenance_tick',
+        description:
+          'Run every due read-only maintenance job and report due mutating jobs without running them. Mutating jobs need maintenance_run with an approval id.',
+        parameters: { type: 'object', properties: {}, additionalProperties: false },
+        async execute() {
+          return maintenance.tick();
+        },
+      },
+      {
+        name: 'maintenance_run',
+        description:
+          'Run one maintenance job on demand. Read-only jobs run directly. Mutating jobs require "__approval": "<id>" for the underlying gated tool call.',
+        parameters: {
+          type: 'object',
+          properties: {
+            job: { type: 'string' },
+            __approval: { type: 'string' },
+          },
+          required: ['job'],
+        },
+        async execute({ job, __approval }: { job: string; __approval?: string }) {
+          return maintenance.run(job, __approval);
+        },
+      },
+      {
+        name: 'maintenance_schedule',
+        description:
+          'Enable, disable, or change the cadence of a maintenance job. Gated: requires approval because it changes what runs automatically.',
+        parameters: {
+          type: 'object',
+          properties: {
+            job: { type: 'string' },
+            enabled: { type: 'boolean' },
+            cadence: { type: 'string', enum: MAINTENANCE_CADENCES },
+            __approval: { type: 'string' },
+          },
+          required: ['job'],
+        },
+        async execute({
+          job,
+          enabled,
+          cadence,
+        }: {
+          job: string;
+          enabled?: boolean;
+          cadence?: MaintenanceCadence;
+        }) {
+          return maintenance.schedule({ job, enabled, cadence });
+        },
+      },
     ]);
   },
 });
 
 export default zoveliScheduler;
-
-
+export {
+  CADENCE_MS,
+  DEFAULT_MAINTENANCE_JOBS,
+  MAINTENANCE_CADENCES,
+  MAINTENANCE_DOMAINS,
+  MaintenanceOrchestrator,
+} from './maintenance.js';
+export type {
+  MaintenanceCadence,
+  MaintenanceDomain,
+  MaintenanceJob,
+  MaintenanceJobStatus,
+  MaintenanceMode,
+  MaintenanceOptions,
+  MaintenanceOutcome,
+  MaintenanceRunReport,
+  MaintenanceTickReport,
+  MaintenanceToolRule,
+  MaintenanceToolRunner,
+} from './maintenance.js';

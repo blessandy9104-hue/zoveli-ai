@@ -40,6 +40,16 @@ ${themeHeadScript()}
   .onboard-status a { color: var(--accent); }
   .reviews-note { font-size: .85rem; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: .5rem .75rem; }
   .reviews-note a { color: var(--accent); }
+  .approvals { border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 0 0 1rem; background: var(--panel); }
+  .approvals h2 { font-size: 1.1rem; margin-top: 0; }
+  .approvals .approval-empty { margin: .25rem 0 0; color: var(--muted); font-size: .9rem; }
+  #approvals-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+  .approval-item { border: 1px solid var(--border); border-radius: 6px; padding: .75rem; }
+  .approval-summary { margin: .15rem 0 .25rem; overflow-wrap: anywhere; }
+  .approval-meta { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; margin: 0 0 .5rem; }
+  .approval-kind { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .approval-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .approval-actions button { font-size: .85rem; padding: 6px 12px; }
   .setup { border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 0 0 1rem; background: var(--panel); }
   .setup h2 { font-size: 1.1rem; margin-top: 0; }
   .setup ul { margin: .5rem 0; padding-left: 1.25rem; }
@@ -60,6 +70,13 @@ ${onboarding.status}
 <p class="reviews-note" data-testid="reviews-note">Self-efficiency reviews live in <a href="/settings#reviews" data-testid="settings-reviews-link">Settings → Reviews</a>. They read a bounded in-memory trace, are advisory, and never change code or settings without approval.</p>
 </header>
 <main id="main" tabindex="-1">
+<section id="approvals" class="approvals" data-testid="approvals-panel" aria-labelledby="approvals-heading" aria-busy="true">
+<h2 id="approvals-heading">Approvals</h2>
+<p class="approval-meta" data-testid="approvals-note">Sensitive actions wait here for your explicit decision. The model can request approval but can never approve its own request.</p>
+<ul id="approvals-list" data-testid="approvals-list"></ul>
+<p id="approvals-empty" data-testid="approvals-empty" class="approval-empty">No pending approvals.</p>
+<p id="approvals-status" class="sr-only" role="status" aria-live="polite"></p>
+</section>
 ${onboarding.panel}
 <h2 class="sr-only">Conversation</h2>
 <div id="starters" data-testid="suggestion-chips" role="group" aria-label="Example questions">
@@ -245,6 +262,123 @@ document.getElementById('clear-chats').addEventListener('click', () => {
   chatStatus.textContent = 'Chat history cleared.';
   input.focus();
 });
+// Pending approvals: the human surface for gated tools. Poll a read-only
+// endpoint, render every field with textContent, and decide explicitly.
+const approvalsSection = document.getElementById('approvals');
+const approvalsList = document.getElementById('approvals-list');
+const approvalsEmpty = document.getElementById('approvals-empty');
+const approvalsStatus = document.getElementById('approvals-status');
+const APPROVALS_POLL_MS = 5000;
+let approvalsBusy = false;
+let approvalsPoll = null;
+function approvalButton(label, id, decision, testId) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.setAttribute('data-testid', testId);
+  button.setAttribute('data-id', id);
+  button.addEventListener('click', () => decideApproval(id, decision, button));
+  return button;
+}
+function renderApprovals(data) {
+  approvalsList.textContent = '';
+  const pending = Array.isArray(data && data.pending) ? data.pending : [];
+  if (!data || data.available === false) {
+    approvalsEmpty.hidden = false;
+    approvalsEmpty.textContent = 'Approval gate is not mounted. Gated tools are refused.';
+    return;
+  }
+  if (pending.length === 0) {
+    approvalsEmpty.hidden = false;
+    approvalsEmpty.textContent = 'No pending approvals.';
+    return;
+  }
+  approvalsEmpty.hidden = true;
+  pending.forEach((request) => {
+    if (!request || typeof request.id !== 'string') return;
+    const item = document.createElement('li');
+    item.className = 'approval-item';
+    item.setAttribute('data-testid', 'approval-item');
+    item.setAttribute('data-approval-id', request.id);
+    const kind = document.createElement('span');
+    kind.className = 'approval-kind';
+    kind.textContent = String(request.kind || 'approval');
+    const summary = document.createElement('p');
+    summary.className = 'approval-summary';
+    summary.textContent = String(request.summary || '');
+    const meta = document.createElement('p');
+    meta.className = 'approval-meta';
+    meta.textContent = 'scope: ' + String(request.scope || '') +
+      ' · expires ' + String(request.expiresAt || '');
+    const actions = document.createElement('div');
+    actions.className = 'approval-actions';
+    actions.appendChild(approvalButton('Approve', request.id, 'approved', 'approval-approve'));
+    actions.appendChild(approvalButton('Deny', request.id, 'denied', 'approval-deny'));
+    item.appendChild(kind);
+    item.appendChild(summary);
+    item.appendChild(meta);
+    item.appendChild(actions);
+    approvalsList.appendChild(item);
+  });
+}
+async function decideApproval(id, decision, button) {
+  const item = button.closest('[data-approval-id]');
+  const buttons = item ? item.querySelectorAll('button') : [button];
+  buttons.forEach((b) => { b.disabled = true; });
+  approvalsStatus.textContent = decision === 'approved' ? 'Approving…' : 'Denying…';
+  try {
+    const res = await fetch('/api/approvals/decide', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, decision }),
+    });
+    let data = {};
+    try { data = await res.json(); } catch (err) {}
+    if (!res.ok || data.ok !== true) {
+      approvalsStatus.textContent = 'Decision failed: ' +
+        ((data && data.error) || ('request failed (' + res.status + ')'));
+      buttons.forEach((b) => { b.disabled = false; });
+      return;
+    }
+    approvalsStatus.textContent = decision === 'approved' ? 'Approved.' : 'Denied.';
+    await loadApprovals();
+  } catch (err) {
+    approvalsStatus.textContent = 'Could not reach the local server.';
+    buttons.forEach((b) => { b.disabled = false; });
+  }
+}
+async function loadApprovals() {
+  if (approvalsBusy) return;
+  approvalsBusy = true;
+  try {
+    const res = await fetch('/api/approvals', {
+      cache: 'no-store',
+      headers: { 'Accept': 'application/json' },
+    });
+    let data = {};
+    try { data = await res.json(); } catch (err) {}
+    if (!res.ok || data.ok !== true) throw new Error('approvals unavailable');
+    renderApprovals(data);
+  } catch (err) {
+    approvalsList.textContent = '';
+    approvalsEmpty.hidden = false;
+    approvalsEmpty.textContent = 'Approvals are unavailable right now.';
+  } finally {
+    approvalsBusy = false;
+    approvalsSection.setAttribute('aria-busy', 'false');
+  }
+}
+function scheduleApprovalsPoll() {
+  if (approvalsPoll) clearTimeout(approvalsPoll);
+  approvalsPoll = setTimeout(async () => {
+    if (!document.hidden) await loadApprovals();
+    scheduleApprovalsPoll();
+  }, APPROVALS_POLL_MS);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) loadApprovals();
+});
+loadApprovals().then(scheduleApprovalsPoll);
 </script>
 </body>
 </html>`;

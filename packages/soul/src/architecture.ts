@@ -47,7 +47,7 @@ export const SOUL_FACULTIES: readonly SoulFaculty[] = [
     name: 'Worldview lens',
     kind: 'labeled_model',
     personaMayChange: false,
-    owner: 'packages/soul/src/worldview.ts',
+    owner: 'packages/soul/src/worldview.ts, packages/soul/src/body.ts',
   },
   {
     id: 'voice',

@@ -154,9 +154,17 @@ MCP clients discover tools through the protocol, not through a static file:
 
 - **Local stdio (`zoveli mcp`)**: `tools/list` is computed from the live host at
   request time, so it reflects the plugins mounted at process start. The default
-  runtime exposes 65 tools; `ZOVELI_PLUGINS` and `ZOVELI_DISABLE_PLUGINS` change
+  runtime exposes 69 tools; `ZOVELI_PLUGINS` and `ZOVELI_DISABLE_PLUGINS` change
   the mounted set before the server starts. Restart the process after changing
   them.
+
+  Gated tools keep their approval rule over MCP. When the client advertises
+  elicitation, the server asks the person directly, records the decision, and
+  retries the exact call with a single-use approval id. When the client does not
+  support elicitation, the call fails closed with instructions to approve in the
+  desktop Approvals panel or the CLI (`/approvals`, `/approve <id>`), then retry
+  with `"__approval": "<id>"`. A model-supplied id is still validated and
+  consumed by the host gate; it is never trusted on its own.
 - **Remote HTTP server**: the catalog is frozen at startup from the resolved
   allowlist (16 math tools by default). A request cannot add tools, and unknown
   ids fail startup. `tools/list` and `server/discover` return cache hints

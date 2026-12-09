@@ -23,6 +23,19 @@ describe('desktop pages', () => {
     expect(page).toContain('data-testid="reviews-note"');
     expect(page).toContain('href="/settings#reviews"');
     expect(page).toContain('data-testid="settings-reviews-link"');
+    // Pending approvals are a first-class human surface, polled read-only.
+    expect(page).toContain('data-testid="approvals-panel"');
+    expect(page).toContain('data-testid="approvals-list"');
+    expect(page).toContain('data-testid="approvals-empty"');
+    expect(page).toContain('data-testid="approvals-note"');
+    expect(page).toContain("fetch('/api/approvals'");
+    expect(page).toContain("fetch('/api/approvals/decide'");
+    expect(page).toContain("data-testid', testId");
+    expect(page).toContain("'approval-approve'");
+    expect(page).toContain("'approval-deny'");
+    expect(page).toContain('APPROVALS_POLL_MS = 5000');
+    expect(page).toContain('can never approve its own request');
+    expect(page).toContain('textContent');
   });
 
   it('renders and caches the login page', () => {

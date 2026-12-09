@@ -134,6 +134,13 @@ export class ZoveliHost {
     this.ctx.provide('tool-inventory', {
       list: () => this.tools(),
     });
+    // Plugins that orchestrate other tools (maintenance, scheduling) go through
+    // this runner so host enforcement — guard policies and the soul approval
+    // gate — still applies to every nested call.
+    this.ctx.provide('tool-runner', {
+      run: (name: string, args: Record<string, unknown> = {}) => this.runTool(name, args),
+      rule: (name: string) => approvalRuleFor(name),
+    });
     // Bounded, in-process evidence for the self-efficiency review. Strip the
     // redacted error strings so capability code only sees latency/outcome data.
     this.ctx.provide('host-efficiency', {

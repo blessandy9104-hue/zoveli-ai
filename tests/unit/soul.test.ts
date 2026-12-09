@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   APPROVAL_ARG,
   ApprovalGate,
+  BODY_ATLAS,
+  BODY_ATLAS_VERSION,
   CREED,
   LENS_STATUSES,
   SOUL_FACULTIES,
@@ -14,6 +16,8 @@ import {
   WORLDVIEW_VERSION,
   approvalRuleFor,
   approvalScope,
+  bodyAtlasDigest,
+  bodyAtlasPromptText,
   canonicalApprovalArgs,
   checkSoulClaims,
   checkSoulText,
@@ -160,6 +164,67 @@ describe('soul worldview lens', () => {
     const first = worldviewDigest();
     expect(first).toMatch(/^[a-f0-9]{64}$/);
     expect(worldviewDigest()).toBe(first);
+  });
+});
+
+describe('soul body atlas', () => {
+  const entries = () =>
+    BODY_ATLAS.entries.map((entry) => ({ organ: entry.organ, equation: entry.equation }));
+
+  it('maps the requested equations to organs as labeled metaphors', () => {
+    expect(BODY_ATLAS_VERSION).toBe('1.0.0');
+    expect(BODY_ATLAS.status).toBe('labeled_metaphor');
+    expect(BODY_ATLAS.faculty).toBe('worldview');
+    expect(entries()).toEqual([
+      { organ: 'spine', equation: 'Riemann zeta function' },
+      { organ: 'heart', equation: 'Lorenz attractor' },
+      { organ: 'brain', equation: 'Mandelbrot set' },
+      { organ: 'eyes', equation: 'Schrödinger equation' },
+      { organ: 'skin', equation: 'Einstein field equations' },
+      { organ: 'voice', equation: 'Wave equation' },
+      { organ: 'merged integration (not a second soul)', equation: 'Calabi-Yau manifold' },
+    ]);
+    for (const entry of BODY_ATLAS.entries) {
+      expect(['metaphor', 'hypothesis']).toContain(entry.status);
+      expect(entry.limit.length).toBeGreaterThan(20);
+      expect(entry.basis.length).toBeGreaterThan(10);
+    }
+    expect(BODY_ATLAS.entries.filter((entry) => entry.status === 'hypothesis')).toHaveLength(1);
+  });
+
+  it('keeps the Calabi-Yau entry merged and denies a second soul or consciousness', () => {
+    const entry = BODY_ATLAS.entries.find((item) => item.equation === 'Calabi-Yau manifold');
+    expect(entry).toBeDefined();
+    expect(entry!.status).toBe('hypothesis');
+    expect(entry!.organ).toContain('not a second soul');
+    expect(entry!.limit).toMatch(/not a second soul/i);
+    expect(entry!.limit).toMatch(/second consciousness/i);
+    expect(entry!.limit).toMatch(/agent/i);
+    expect(entry!.limit).toMatch(/separate entity/i);
+    expect(entry!.limit).toMatch(/one metaphor/i);
+    expect(BODY_ATLAS.limits.join(' ')).toMatch(/not a ninth faculty/i);
+    expect(BODY_ATLAS.limits.join(' ')).toMatch(/soul stays one/i);
+  });
+
+  it('injects the atlas as a labeled sub-lens and makes no consciousness claim', () => {
+    const prompt = bodyAtlasPromptText();
+    expect(prompt).toContain('Soul — Body Atlas (labeled metaphor)');
+    expect(prompt).toContain('not anatomy');
+    expect(prompt).toContain('Riemann zeta function');
+    expect(prompt).toContain('Calabi-Yau manifold');
+    expect(prompt).toContain('The soul remains one');
+    expect(findConsciousnessClaims(prompt)).toEqual([]);
+    expect(checkSoulText(prompt).allowed).toBe(true);
+    expect(soulPromptText().indexOf('Soul — Worldview Lens')).toBeLessThan(
+      soulPromptText().indexOf('Soul — Body Atlas')
+    );
+  });
+
+  it('fingerprints the atlas deterministically and independently of the lens', () => {
+    const first = bodyAtlasDigest();
+    expect(first).toMatch(/^[a-f0-9]{64}$/);
+    expect(bodyAtlasDigest()).toBe(first);
+    expect(bodyAtlasDigest()).not.toBe(worldviewDigest());
   });
 });
 
@@ -376,9 +441,11 @@ describe('tool approval enforcement', () => {
       'memory_update_note',
       'docs_generate',
       'guard_set_policy',
+      'maintenance_schedule',
     ]);
     expect(approvalRuleFor('memory_delete_note')).toMatchObject({ kind: 'destructive' });
     expect(approvalRuleFor('guard_set_policy')).toMatchObject({ kind: 'self-improvement' });
+    expect(approvalRuleFor('maintenance_schedule')).toMatchObject({ kind: 'self-improvement' });
     expect(approvalRuleFor('memory_read_note')).toBeNull();
     expect(approvalRuleFor('web_search')).toBeNull();
   });
@@ -500,6 +567,7 @@ describe('soul plugin', () => {
     expect(agent.injected[0].content).toContain('Soul — Claims');
     expect(agent.injected[0].content).toContain('Soul — Approval');
     expect(agent.injected[0].content).toContain('Soul — Worldview Lens');
+    expect(agent.injected[0].content).toContain('Soul — Body Atlas');
   });
 
   it('creates a pending request through the tool and reports it as pending', async () => {
@@ -528,6 +596,14 @@ describe('soul plugin', () => {
     });
     expect(status.worldview.digest).toBe(worldviewDigest());
     expect(status.worldview.statements.length).toBeGreaterThan(0);
+    expect(status.bodyAtlas).toMatchObject({
+      id: 'equation-body-atlas',
+      version: BODY_ATLAS_VERSION,
+      status: 'labeled_metaphor',
+      faculty: 'worldview',
+      digest: bodyAtlasDigest(),
+    });
+    expect(status.bodyAtlas.entries).toHaveLength(7);
     expect(status.faculties.map((faculty: { id: string }) => faculty.id)).toContain('worldview');
     expect(status.unity.statement).toContain('The soul is one');
     expect(status.gatedTools.map((rule: { tool: string }) => rule.tool)).toContain(

@@ -21,7 +21,7 @@ User (CLI / Desktop)
   → zoveli host (minimal plugin context)
     → zoveli plugins (24 packages; 27 mounted by default, 3 opt-in)
       → capabilities (live tool inventory → registry → adaptation)
-      → tools (65 live by default; desktop adds 2 auth tools)
+      → tools (69 live by default; desktop adds 2 auth tools)
       → chat history (in-memory, bounded per session)
       → local systems (mathcore binary, SQLite store, vault FS, optional LLM API)
 ```

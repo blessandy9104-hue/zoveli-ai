@@ -46,6 +46,11 @@ export const TOOL_APPROVAL_RULES: readonly ToolApprovalRule[] = [
     kind: 'self-improvement',
     reason: 'changes the assistant security policy',
   },
+  {
+    tool: 'maintenance_schedule',
+    kind: 'self-improvement',
+    reason: 'changes scheduled maintenance that runs tools automatically',
+  },
 ];
 
 export function approvalRuleFor(tool: string): ToolApprovalRule | null {

@@ -39,6 +39,15 @@ import {
   type WorldviewLens,
 } from './worldview.js';
 import {
+  BODY_ATLAS,
+  BODY_ATLAS_VERSION,
+  bodyAtlasDigest,
+  bodyAtlasPromptText,
+  type BodyAtlas,
+  type BodyAtlasEntry,
+  type BodyAtlasStatus,
+} from './body.js';
+import {
   SOUL_FACULTIES,
   SOUL_UNITY,
   unityPromptText,
@@ -81,6 +90,13 @@ export {
   worldviewPromptText,
 } from './worldview.js';
 export type { LensStatement, LensStatus, WorldviewLens } from './worldview.js';
+export {
+  BODY_ATLAS,
+  BODY_ATLAS_VERSION,
+  bodyAtlasDigest,
+  bodyAtlasPromptText,
+} from './body.js';
+export type { BodyAtlas, BodyAtlasEntry, BodyAtlasStatus } from './body.js';
 export { SOUL_FACULTIES, SOUL_UNITY, unityPromptText } from './architecture.js';
 export type { SoulFaculty, SoulFacultyKind } from './architecture.js';
 export { ApprovalGate, APPROVAL_KINDS, requiresApproval } from './approval.js';
@@ -122,6 +138,8 @@ export function soulPromptText(): string {
     '',
     worldviewPromptText(),
     '',
+    bodyAtlasPromptText(),
+    '',
     claimPromptText(),
     '',
     approvalPromptText(),
@@ -150,11 +168,33 @@ function worldviewStatus(): WorldviewStatus {
   };
 }
 
+export interface BodyAtlasReport {
+  id: string;
+  version: string;
+  status: string;
+  faculty: string;
+  digest: string;
+  entries: BodyAtlasEntry[];
+  limits: readonly string[];
+}
+
+function bodyAtlasStatus(): BodyAtlasReport {
+  return {
+    id: BODY_ATLAS.id,
+    version: BODY_ATLAS_VERSION,
+    status: BODY_ATLAS.status,
+    faculty: BODY_ATLAS.faculty,
+    digest: bodyAtlasDigest(),
+    entries: BODY_ATLAS.entries.map((entry) => ({ ...entry })),
+    limits: BODY_ATLAS.limits,
+  };
+}
+
 function createSoulTools(approvals: ApprovalGate): Tool[] {
   const SoulStatus: Tool = {
     name: 'soul_status',
     description:
-      'Show the constructed soul layer: constitution version and fingerprint, commitments, boundaries, creed status, and pending approvals. Read-only.',
+      'Show the constructed soul layer: constitution version and fingerprint, commitments, boundaries, creed status, worldview lens, labeled body atlas, gated tools, and pending approvals. Read-only.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     async execute() {
       return {
@@ -166,6 +206,7 @@ function createSoulTools(approvals: ApprovalGate): Tool[] {
         faculties: SOUL_FACULTIES,
         unity: SOUL_UNITY,
         worldview: worldviewStatus(),
+        bodyAtlas: bodyAtlasStatus(),
         gatedTools: TOOL_APPROVAL_RULES,
         pendingApprovals: approvals.pending().length,
         consciousnessClaims: findConsciousnessClaims(soulPromptText()),
@@ -305,6 +346,7 @@ export interface SoulService {
   faculties: readonly SoulFaculty[];
   unity: typeof SOUL_UNITY;
   worldview: WorldviewLens;
+  bodyAtlas: BodyAtlas;
   approvals: ApprovalGate;
   gatedTools: readonly ToolApprovalRule[];
   status: () => {
@@ -314,6 +356,7 @@ export interface SoulService {
     consciousnessClaims: string[];
     claimFindings: { category: string; label: string; match: string }[];
     worldview: WorldviewStatus;
+    bodyAtlas: BodyAtlasReport;
   };
   /** True when a plain-language action should ask for approval first. */
   requiresApproval: typeof requiresApproval;
@@ -337,6 +380,7 @@ export const zoveliSoul = definePlugin({
       faculties: SOUL_FACULTIES,
       unity: SOUL_UNITY,
       worldview: TRANSFORM_LENS,
+      bodyAtlas: BODY_ATLAS,
       approvals,
       gatedTools: TOOL_APPROVAL_RULES,
       status: () => ({
@@ -346,6 +390,7 @@ export const zoveliSoul = definePlugin({
         consciousnessClaims: findConsciousnessClaims(soulPromptText()),
         claimFindings: checkSoulClaims(soulPromptText()).findings,
         worldview: worldviewStatus(),
+        bodyAtlas: bodyAtlasStatus(),
       }),
       requiresApproval,
     };

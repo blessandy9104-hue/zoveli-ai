@@ -86,6 +86,49 @@ function parseErrorMessage(e: unknown): string {
     : 'invalid request body';
 }
 
+/**
+ * The approval surface the desktop needs. It is structural on purpose: the
+ * desktop package depends on the host, not on the soul package internals.
+ */
+interface PendingApproval {
+  id: string;
+  kind: string;
+  summary: string;
+  scope: string;
+  requestedBy: string;
+  createdAt: number;
+  expiresAt: number;
+  status: string;
+}
+
+interface SoulApprovals {
+  pending: () => PendingApproval[];
+  decide: (id: string, decision: 'approved' | 'denied', decidedBy: string) => PendingApproval;
+}
+
+function soulApprovals(host: ZoveliHost): SoulApprovals | null {
+  const soul = host.ctx.get?.('soul') as { approvals?: SoulApprovals } | undefined;
+  return soul?.approvals ?? null;
+}
+
+/** The person deciding: the signed-in session email, or the local user. */
+function approvalActor(req: http.IncomingMessage): string {
+  return sessionEmailFromCookie(req.headers.cookie) || 'local-user';
+}
+
+function approvalView(request: PendingApproval) {
+  return {
+    id: request.id,
+    kind: request.kind,
+    summary: request.summary,
+    scope: request.scope,
+    requestedBy: request.requestedBy,
+    createdAt: new Date(request.createdAt).toISOString(),
+    expiresAt: new Date(request.expiresAt).toISOString(),
+    status: request.status,
+  };
+}
+
 function readBody(req: http.IncomingMessage): Promise<any> {
   return new Promise((resolve, reject) => {
     let raw = '';
@@ -219,6 +262,76 @@ export function createRequestHandler(options: DesktopRequestOptions): http.Reque
           math: { ready: mathReady },
           tools: host.tools().length,
         });
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/approvals') {
+        if (!apiRequestAuthorized(req)) {
+          json(res, 401, { ok: false, error: 'unauthorized' });
+          return;
+        }
+        const approvals = soulApprovals(host);
+        if (!approvals) {
+          json(
+            res,
+            200,
+            { ok: true, available: false, actor: approvalActor(req), pending: [] },
+            { 'Cache-Control': 'no-store' }
+          );
+          return;
+        }
+        json(
+          res,
+          200,
+          {
+            ok: true,
+            available: true,
+            actor: approvalActor(req),
+            pending: approvals.pending().map(approvalView),
+          },
+          { 'Cache-Control': 'no-store' }
+        );
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/approvals/decide') {
+        if (!apiRequestAuthorized(req)) {
+          json(res, 401, { ok: false, error: 'unauthorized' });
+          return;
+        }
+        if (rateLimitsEnabled() && !apiLimiter.allow(`approvals:${clientIp(req)}`)) {
+          rateLimited(res);
+          return;
+        }
+        let body: any;
+        try {
+          body = await readBody(req);
+        } catch (e) {
+          json(res, 400, { ok: false, error: parseErrorMessage(e) });
+          return;
+        }
+        const id = typeof body?.id === 'string' ? body.id.trim() : '';
+        const decision = body?.decision;
+        if (!id || id.length > 200) {
+          json(res, 400, { ok: false, error: 'invalid approval id' });
+          return;
+        }
+        if (decision !== 'approved' && decision !== 'denied') {
+          json(res, 400, { ok: false, error: 'decision must be approved or denied' });
+          return;
+        }
+        const approvals = soulApprovals(host);
+        if (!approvals) {
+          json(res, 409, { ok: false, error: 'approval gate is not mounted' });
+          return;
+        }
+        const actor = approvalActor(req);
+        try {
+          const decided = approvals.decide(id, decision, actor);
+          json(res, 200, { ok: true, actor, approval: approvalView(decided) });
+        } catch (e) {
+          const message =
+            e instanceof Error ? redactSecrets(e.message).slice(0, 200) : 'could not decide approval';
+          json(res, 409, { ok: false, error: message || 'could not decide approval' });
+        }
         return;
       }
       // Vendored Lenis runtime (same origin, pinned; missing file → 404 and

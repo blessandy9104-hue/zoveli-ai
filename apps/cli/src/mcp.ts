@@ -9,6 +9,7 @@ import {
 import { mathcore } from '@zoveli/core/mathcore-mcp';
 import { ZOVELI_VERSION } from '@zoveli/core/version';
 import type { ZoveliHost } from '@zoveli/host';
+import { McpApprovalError, runToolWithApproval } from './mcp-approval.js';
 
 const MAX_RESULT_BYTES = 256 * 1024;
 
@@ -75,7 +76,7 @@ export async function runMcpServer(): Promise<void> {
   server.setRequestHandler(CallToolRequestSchema, async (request): Promise<CallToolResult> => {
     const { name, arguments: args } = request.params;
     try {
-      const value = await host.runTool(name, args ?? {});
+      const value = await runToolWithApproval(host, server, name, args ?? {});
       return {
         content: [{ type: 'text', text: toolText(value) }],
         isError: false,
@@ -85,6 +86,13 @@ export async function runMcpServer(): Promise<void> {
       console.error(
         `[zoveli-mcp] tool ${name} failed: ${error instanceof Error ? error.message : String(error)}`,
       );
+      if (error instanceof McpApprovalError) {
+        // Actionable approval guidance, not a generic failure.
+        return {
+          content: [{ type: 'text', text: error.message }],
+          isError: true,
+        };
+      }
       return {
         content: [{ type: 'text', text: 'Tool execution failed.' }],
         isError: true,

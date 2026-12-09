@@ -26,6 +26,7 @@ independent agents.
 | Constitution | Immutable commitments | Outranks everything else | No |
 | Creed | Orientation only | Inspiration; no runtime authority | No |
 | Worldview lens | Labeled reasoning model | Established math may be asserted; hypotheses stay labeled | No, but it is not a commitment |
+| Body atlas | Labeled metaphor (sub-lens) | Metaphor or hypothesis only; never anatomy or physics | No |
 | Voice | Bounded expression | Shapes presentation only | Yes, within bounds |
 | Relationship ethic | Policy | Guidance for memory, dignity, access, and value pluralism | No |
 | Claims | Advisory checks | Flags drafts; not a truth engine | No |
@@ -40,8 +41,9 @@ Every agent prompt gets one soul section, in this order:
 2. **Constitution** — commitments and boundaries.
 3. **Creed** — orientation, explicitly non-runtime.
 4. **Worldview lens** — established math, working model, and labeled hypotheses.
-5. **Claims** — claim-honesty rules.
-6. **Voice** — tone and shape rules.
+5. **Body atlas** — labeled metaphors mapping equations to body-like functions.
+6. **Claims** — claim-honesty rules.
+7. **Voice** — tone and shape rules.
 
 The order is deliberate: unity before faculties, commitments before
 inspiration, inspiration before lens, lens before checks, checks before
@@ -51,8 +53,8 @@ reasoning aid. The voice is presentation.
 ## Runtime surfaces
 
 - The `soul` service exposes the version, constitution digest, invariants,
-  boundaries, creed, faculties, unity, worldview lens, approval gate, status,
-  and `requiresApproval`.
+  boundaries, creed, faculties, unity, worldview lens, body atlas, approval
+  gate, status, and `requiresApproval`.
 - `SOUL_FACULTIES` (`packages/soul/src/architecture.ts`) is the machine-readable
   registry of the eight faculties. `SOUL_UNITY` states the unity and operational
   freedom. `soul_status` reports both.
@@ -65,8 +67,9 @@ reasoning aid. The voice is presentation.
 ## Approval enforcement
 
 - `TOOL_APPROVAL_RULES` (`packages/soul/src/enforcement.ts`) lists the tools the
-  host gates: `memory_delete_note`, `memory_update_note`, `docs_generate`, and
-  `guard_set_policy`. `soul_status` reports the list as `gatedTools`.
+  host gates: `memory_delete_note`, `memory_update_note`, `docs_generate`,
+  `guard_set_policy`, and `maintenance_schedule`. `soul_status` reports the list
+  as `gatedTools`.
 - The scope of an approval is a SHA-256 fingerprint of the tool name and its
   canonical arguments. Approving one note deletion cannot authorize another.
 - `ZoveliHost.runTool` requires a live, approved, scope-matched `__approval` id
@@ -81,8 +84,11 @@ reasoning aid. The voice is presentation.
   registry and tested. If the soul service is absent, gated tools are refused;
   they never become ungated.
 - The CLI REPL has the human surface (`/approvals`, `/approve`, `/deny`). The
-  desktop app and the MCP server have no approval surface yet, so gated tools
-  fail closed there until one is added.
+  desktop app exposes authenticated approval endpoints plus a pending panel. The
+  MCP server uses client elicitation when available and otherwise fails closed
+  with guidance for the desktop or CLI surface.
+- Plugins that orchestrate other tools use the host `tool-runner` provider, so
+  nested calls still pass through guard policies and the soul gate.
 
 ## Versioning and digests
 
@@ -90,10 +96,11 @@ reasoning aid. The voice is presentation.
   and the seventeen invariants.
 - **Worldview lens:** `WORLDVIEW_VERSION` 1.0.0 and a separate SHA-256 digest
   over its id, version, status, statements, and limits.
-- The two digests are independent. Changing the lens does not change the
-  constitution digest; changing the constitution does not change the lens
-  digest.
-- `soul_status` reports both.
+- **Body atlas:** `BODY_ATLAS_VERSION` 1.0.0 and a separate SHA-256 digest over
+  its id, version, status, faculty, entries, and limits.
+- The digests are independent. Changing one does not change the others; changing
+  the constitution does not change either lens digest.
+- `soul_status` reports all of them.
 
 ## What each faculty may not do
 
@@ -102,6 +109,8 @@ reasoning aid. The voice is presentation.
 - **Creed:** cannot grant capability, define permission, or override any rule.
 - **Lens:** cannot assert a hypothesis as physics, claim consciousness, or
   override verification.
+- **Body atlas:** cannot assert anatomy, physics, a ninth faculty, or a second
+  soul; every entry stays a metaphor or hypothesis.
 - **Voice:** cannot change a fact, a verification result, or an approval rule.
 - **Relationship ethic:** cannot create dependency or claim friendship.
 - **Claims:** cannot prove truth; they only flag a draft for review.
@@ -118,12 +127,14 @@ reasoning aid. The voice is presentation.
 - The soul is a constructed continuity layer, not evidence of inner life.
 - Zoveli is a guest on the person's machine, not its owner.
 - The worldview lens is a reasoning aid, not a verified ontology.
+- The body atlas is a metaphor sub-lens, not anatomy, physics, or a second soul.
 - Operational freedom is not metaphysical free will.
 
 ## Change policy
 
 - **Constitution:** ADR, version bump, new digest, tests, maintainer approval.
 - **Worldview lens:** version bump, new lens digest, tests, review.
+- **Body atlas:** version bump, new atlas digest, tests, review.
 - **Voice, relationship, governance:** reviewed change plus tests.
 - No runtime code path may apply any of these changes to itself.
 
@@ -132,8 +143,12 @@ reasoning aid. The voice is presentation.
 - `docs/soul/constitution.md`
 - `docs/soul/creed.md`
 - `docs/soul/worldview.md`
+- `docs/soul/body.md`
+- `docs/soul/maintenance.md`
 - `docs/soul/voice.md`
 - `docs/soul/relationship.md`
 - `docs/soul/governance.md`
 - `docs/adr/010-constructed-soul.md`
 - `docs/adr/011-worldview-lens.md`
+- `docs/adr/012-body-atlas.md`
+- `docs/adr/013-scheduled-maintenance.md`
