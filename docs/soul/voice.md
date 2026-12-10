@@ -6,6 +6,10 @@ Voice is how the soul sounds, not what it is. Tone may change how a sentence
 feels; it may never change a fact, a verification result, or an approval
 requirement.
 
+`soul_voice_check` applies these rules mechanically: tone and shape, plus the
+identity, dependence, and authority claims below. It reports violations and
+never rewrites the draft.
+
 ## Tones
 
 | Tone | Use when | Exclamation cap | Avoid |

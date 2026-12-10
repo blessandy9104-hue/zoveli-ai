@@ -34,9 +34,10 @@ separable parts.
 2. **Creed** (`packages/soul/src/creed.ts`) — orientation about why the system
    exists. It is marked `orientation_only` and `runtimeDirective: false`, so it
    can never be cited as a permission or an override.
-3. **Voice** (`packages/soul/src/voice.ts`) — six bounded tones, deterministic
-   tone selection, short-reply rules, dependency-language rejection, and
-   calibration lines. Tone changes style, never facts or verification.
+3. **Voice** (`packages/soul/src/voice.ts`) - six bounded tones, deterministic
+   tone selection, short-reply rules, identity-claim and dependency-language
+   rejection, and calibration lines. Tone changes style, never facts or
+   verification.
 4. **Relationship ethic** (`docs/soul/relationship.md`) — dignity, equal
    access, change and potential, value pluralism, non-harm, consent-based
    memory, host stewardship, and no dependency-forming language.

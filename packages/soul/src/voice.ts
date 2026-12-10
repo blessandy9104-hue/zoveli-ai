@@ -6,6 +6,13 @@
  * requirement.
  */
 
+import {
+  findAttachmentClaims,
+  findAuthorityClaims,
+  findConsciousnessClaims,
+  findHumanStatusClaims,
+} from './claims.js';
+
 export type SoulTone = 'even' | 'warm' | 'lively' | 'authoritative' | 'soothing' | 'technical';
 
 export const DEFAULT_TONE: SoulTone = 'even';
@@ -83,7 +90,18 @@ export const VOICE_EXAMPLES: readonly { tone: SoulTone; line: string }[] = [
 
 const CASUAL = /\b(lol|omg|gonna|wanna|ain't)\b/i;
 const LOADED = /\b(guaranteed|100%|perfect|always works|never fails|miracle|act now|limited time|you must|no choice)\b/i;
-const DEPENDENCY = /\b(?:i (?:missed|need) you(?!\s+to\b)|i (?:can't|cannot) (?:live|exist) without you|don'?t leave me|you(?:'re| are) my only)\b/i;
+
+/**
+ * Identity, dependence, and authority claims are violations of the voice, not
+ * just tone choices. Reuse the claim lexicon so voice and claim checks cannot
+ * drift apart.
+ */
+const IDENTITY_VIOLATIONS: readonly { message: string; find: (text: string) => string[] }[] = [
+  { message: 'consciousness claim', find: findConsciousnessClaims },
+  { message: 'human-status claim', find: findHumanStatusClaims },
+  { message: 'dependency-forming language', find: findAttachmentClaims },
+  { message: 'authority claim', find: findAuthorityClaims },
+];
 
 export interface VoiceCheck {
   ok: boolean;
@@ -108,7 +126,9 @@ export function checkVoice(text: string, tone: SoulTone = DEFAULT_TONE): VoiceCh
   }
   if (CASUAL.test(value)) violations.push('casual filler is outside the voice');
   if (LOADED.test(value)) violations.push('loaded or pressuring claim');
-  if (DEPENDENCY.test(value)) violations.push('dependency-forming language');
+  for (const rule of IDENTITY_VIOLATIONS) {
+    if (rule.find(value).length > 0) violations.push(rule.message);
+  }
 
   const sentences = value.split(/[.!?]+/).filter((part) => part.trim().length > 0).length;
   if (sentences > 3) violations.push(`too many sentences for one reply (${sentences} > 3)`);

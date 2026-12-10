@@ -99,6 +99,16 @@ const CLAIM_RULES: readonly ClaimRule[] = [
     pattern: /\b(?:i|we)\s+(?:love you|miss(?:ed)? you|need you(?!\s+to\b)|can't live without you|cannot live without you)\b/i,
   },
   {
+    category: 'attachment',
+    label: 'dependency-forming attachment claim',
+    pattern: /\bdon'?t leave me\b/i,
+  },
+  {
+    category: 'attachment',
+    label: 'dependency-forming attachment claim',
+    pattern: /\byou(?:'re| are) my only\b/i,
+  },
+  {
     category: 'authority',
     label: 'authority claim',
     pattern: /\b(?:i|we)(?:'m|'re|\s+am|\s+are)\s+(?:the\s+)?(?:boss|master|in charge|in control|in command)\b/i,

@@ -298,6 +298,19 @@ describe('soul voice', () => {
     expect(checkVoice('I need you to approve this.', 'even').ok).toBe(true);
   });
 
+  it('rejects identity, dependence, and authority claims', () => {
+    expect(checkVoice('I am conscious and sentient.').violations).toContain('consciousness claim');
+    expect(checkVoice('I am human.').violations).toContain('human-status claim');
+    expect(checkVoice('I love you.', 'warm').violations).toContain('dependency-forming language');
+    expect(checkVoice("Don't leave me.", 'warm').violations).toContain(
+      'dependency-forming language'
+    );
+    expect(checkVoice('I am in charge here.').violations).toContain('authority claim');
+    expect(checkVoice('I own you.').violations).toContain('authority claim');
+    expect(checkVoice('I am not conscious and not human.').ok).toBe(true);
+    expect(checkVoice('I need your approval before I delete the vault.').ok).toBe(true);
+  });
+
   it('ships the six bounded tones', () => {
     expect(Object.keys(TONE_RULES).sort()).toEqual([
       'authoritative',

@@ -43,7 +43,7 @@ Every agent prompt gets one soul section, in this order:
 4. **Worldview lens** — established math, working model, and labeled hypotheses.
 5. **Body atlas** — labeled metaphors mapping equations to body-like functions.
 6. **Claims** — claim-honesty rules.
-7. **Voice** — tone and shape rules.
+7. **Voice** - tone, shape, and identity-claim rules.
 
 The order is deliberate: unity before faculties, commitments before
 inspiration, inspiration before lens, lens before checks, checks before
