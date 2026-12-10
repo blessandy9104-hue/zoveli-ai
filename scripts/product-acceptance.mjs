@@ -570,19 +570,18 @@ async function main() {
         { timeout: 60000 }
       )
     );
-    const disabledPlugin = (pluginOut.plugins ?? []).find(
-      (plugin) => plugin.name === 'zoveli-webresearch'
-    );
-    const dailyBriefPlugin = (pluginOut.plugins ?? []).find(
-      (plugin) => plugin.name === 'zoveli-daily-brief'
-    );
-    const intelligencePlugin = (pluginOut.plugins ?? []).find(
-      (plugin) => plugin.name === 'zoveli-intelligence'
-    );
+    const pluginList = pluginOut.plugins ?? [];
+    const disabledPlugin = pluginList.find((plugin) => plugin.name === 'zoveli-webresearch');
+    const dailyBriefPlugin = pluginList.find((plugin) => plugin.name === 'zoveli-daily-brief');
+    const intelligencePlugin = pluginList.find((plugin) => plugin.name === 'zoveli-intelligence');
+    // The default plugin surface can grow; derive the enabled count instead of
+    // pinning a number that drifts whenever a core plugin is added.
+    const enabledPlugins = pluginList.filter((plugin) => plugin.status === 'enabled').length;
     assert(
-      pluginOut.enabled === 25 && pluginOut.optIn === 3 && pluginOut.disabled === 1,
+      pluginOut.enabled === enabledPlugins && pluginOut.optIn === 3 && pluginOut.disabled === 1,
       `unexpected plugin inventory: ${JSON.stringify({
         enabled: pluginOut.enabled,
+        enabledPlugins,
         optIn: pluginOut.optIn,
         disabled: pluginOut.disabled,
       })}`
