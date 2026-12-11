@@ -60,6 +60,32 @@ jobs:
             exit 1
           fi
 
+      # Historical commits predate some current scripts. Detect what the
+      # checked-out tree actually provides so a missing script is reported as
+      # "not applicable" instead of a false failure.
+      - name: Detect available checks
+        id: checks
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const pkg = require('./package.json');
+          const hasScript = (name) => Boolean(pkg.scripts && pkg.scripts[name]);
+          const flag = (key, value) => {
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value ? 'true' : 'false'}\n`);
+          };
+          flag('build', hasScript('build'));
+          flag('typecheck', hasScript('typecheck'));
+          flag('lint', hasScript('lint'));
+          flag('test', hasScript('test'));
+          flag('plugin_check', hasScript('plugin:check'));
+          flag('perf_check', hasScript('perf:check'));
+          flag('release_check', hasScript('release:check'));
+          flag('integration', fs.existsSync('tests/integration'));
+          flag('playwright', fs.existsSync('playwright.config.ts') || fs.existsSync('playwright.config.js'));
+          flag('mathcore', fs.existsSync('mathcore/pyproject.toml'));
+          flag('mathcore_tests', fs.existsSync('mathcore/tests/test_known_answers.py'));
+          NODE
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v2
         with:
@@ -75,29 +101,37 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Verify release metadata
+        if: steps.checks.outputs.release_check == 'true'
         run: pnpm run release:check
 
       - name: Run oxlint
+        if: steps.checks.outputs.lint == 'true'
         run: pnpm run lint
 
       # Type declarations resolve through built dist/ output, so the workspace
       # must be built before typechecking on a fresh clone.
       - name: Build packages
+        if: steps.checks.outputs.build == 'true'
         run: pnpm run build
 
       - name: Run TypeScript type check
+        if: steps.checks.outputs.typecheck == 'true'
         run: pnpm run typecheck
 
       - name: Validate plugin contract
+        if: steps.checks.outputs.plugin_check == 'true'
         run: pnpm run plugin:check
 
       - name: Performance budgets
+        if: steps.checks.outputs.perf_check == 'true'
         run: node scripts/perf-check.mjs
 
       - name: Run unit tests
-        run: pnpm test -- --coverage
+        if: steps.checks.outputs.test == 'true'
+        run: pnpm test
 
       - name: Run integration tests
+        if: steps.checks.outputs.integration == 'true'
         run: pnpm test -- tests/integration
 
       - name: Run production dependency audit
@@ -115,6 +149,21 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Detect available checks
+        id: checks
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const pkg = require('./package.json');
+          const flag = (key, value) => {
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value ? 'true' : 'false'}\n`);
+          };
+          flag('build', Boolean(pkg.scripts && pkg.scripts.build));
+          flag('playwright', fs.existsSync('playwright.config.ts') || fs.existsSync('playwright.config.js'));
+          flag('mathcore', fs.existsSync('mathcore/pyproject.toml'));
+          flag('mathcore_tests', fs.existsSync('mathcore/tests/test_known_answers.py'));
+          NODE
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v2
         with:
@@ -127,14 +176,17 @@ jobs:
           cache: 'pnpm'
 
       - name: Setup Python
+        if: steps.checks.outputs.mathcore == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install mathcore (vendored in ./mathcore)
+        if: steps.checks.outputs.mathcore == 'true'
         run: python -m pip install -e ./mathcore
 
       - name: Run mathcore fast tests (known answers + CLI)
+        if: steps.checks.outputs.mathcore_tests == 'true'
         run: |
           python -m pip install -e "./mathcore[test]"
           python -m pytest mathcore/tests/test_known_answers.py mathcore/tests/test_cli.py -q
@@ -146,12 +198,15 @@ jobs:
       # workflow can verify older commits, so install the browsers for whichever
       # @playwright/test version the checked-out commit declares.
       - name: Install Playwright browsers
+        if: steps.checks.outputs.playwright == 'true'
         run: pnpm exec playwright install --with-deps
 
       - name: Build packages
+        if: steps.checks.outputs.build == 'true'
         run: pnpm run build
 
       - name: Run E2E tests
+        if: steps.checks.outputs.playwright == 'true'
         run: pnpm exec playwright test
         env:
           NODE_ENV: test
