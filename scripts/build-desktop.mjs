@@ -30,6 +30,19 @@ function platformSlug(platform = process.platform) {
   return 'linux';
 }
 
+/**
+ * PyInstaller emits `mathcore-mcp/mathcore-mcp[.exe]` under its distpath, but a
+ * manually assembled runtime directory may already be flattened. Accept both
+ * so `--mathcore` works with either layout.
+ */
+export function resolveMathcoreDir(root) {
+  const binary = process.platform === 'win32' ? 'mathcore-mcp.exe' : 'mathcore-mcp';
+  for (const candidate of [root, join(root, 'mathcore-mcp')]) {
+    if (existsSync(join(candidate, binary))) return candidate;
+  }
+  return null;
+}
+
 function parseOptions(argv) {
   return parseArgs(argv, {
     defaults: {
@@ -73,14 +86,11 @@ async function main() {
   }
 
   const buildVersion = version();
-  const mathcoreBinary = join(
-    options.mathcore,
-    process.platform === 'win32' ? 'mathcore-mcp.exe' : 'mathcore-mcp'
-  );
-  if (!existsSync(mathcoreBinary)) {
+  const mathcoreDir = resolveMathcoreDir(options.mathcore);
+  if (!mathcoreDir) {
     throw new Error(
-      `${mathcoreBinary} is missing; build it with "node scripts/build-mathcore-runtime.mjs" ` +
-        'or pass --mathcore <runtime dir>'
+      `${options.mathcore} has no mathcore-mcp binary; build it with ` +
+        '"node scripts/build-mathcore-runtime.mjs" or pass --mathcore <runtime dir>'
     );
   }
   requireFile(
@@ -117,7 +127,7 @@ async function main() {
   cpSync(join(ROOT, 'apps', 'desktop', 'vendor'), join(options.out, 'vendor'), {
     recursive: true,
   });
-  cpSync(options.mathcore, join(options.out, 'mathcore'), { recursive: true });
+  cpSync(mathcoreDir, join(options.out, 'mathcore'), { recursive: true });
   cpSync(join(ROOT, 'trusted_kb'), join(options.out, 'trusted_kb'), {
     recursive: true,
   });
@@ -127,9 +137,11 @@ async function main() {
   console.log(`${options.out} (server.cjs ${size} bytes, desktop ${buildVersion})`);
 }
 
-try {
-  await main();
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exit(1);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    await main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
 }

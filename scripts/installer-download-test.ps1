@@ -3,7 +3,8 @@
 # The download functions are extracted from install-zoveli-runtime.ps1, so this
 # test runs the real code without installing the runtime. It covers:
 #   - downloads stream to an open file instead of buffering the whole body
-#   - the staging directory is app-owned, not under %TEMP%
+#   - downloads stage under an app-owned directory, not under %TEMP%
+#   - extraction uses a short-lived %TEMP% root to stay under MAX_PATH
 #   - a missing staging directory triggers exactly one retry
 #   - HTTP failures are never retried
 #
@@ -31,17 +32,28 @@ function Fail([string]$Message) {
 $Installer = (Resolve-Path -LiteralPath $Installer).Path
 $source = Get-Content -LiteralPath $Installer -Raw
 
-# Source invariants: staging must stay out of %TEMP%, and the retry budget must
-# stay at exactly one extra attempt.
-if ($source -match '\[System\.IO\.Path\]::GetTempPath\(\)') {
-  Fail 'installer still stages downloads under %TEMP%'
-} else {
-  Pass 'installer does not use GetTempPath'
-}
-if ($source -notmatch 'Join-Path \$StateDir ''staging''') {
+# Source invariants: downloads must stage under the app-owned state directory,
+# and the retry budget must stay at exactly one extra attempt. Extraction may
+# use a short-lived %TEMP% root because PyInstaller's _internal tree can exceed
+# MAX_PATH under a long profile path.
+if ($source -notmatch '\$downloadRoot = Join-Path \$StateDir ''staging''') {
   Fail 'installer does not stage downloads under the state directory'
 } else {
   Pass 'installer stages downloads under the state directory'
+}
+if ($source -notmatch '\$temp = Join-Path \$downloadRoot') {
+  Fail 'installer download temp directory is not derived from the staging root'
+} else {
+  Pass 'installer download temp directory is derived from the staging root'
+}
+$tempUses = [regex]::Matches($source, '(?m)^\s*\$(\w+)\s*=\s*Join-Path\s+\(?\[System\.IO\.Path\]::GetTempPath\(\)')
+$unexpected = @($tempUses | Where-Object { $_.Groups[1].Value -ne 'extractRoot' })
+if ($unexpected.Count -gt 0) {
+  Fail "installer uses %TEMP% for `$$($unexpected[0].Groups[1].Value); only extraction may use it"
+} elseif ($tempUses.Count -eq 0) {
+  Fail 'installer does not use %TEMP% for extraction'
+} else {
+  Pass 'only extraction uses %TEMP%'
 }
 if ($source -notmatch '\$maxAttempts = 2') {
   Fail 'installer retry budget is not a single bounded retry'

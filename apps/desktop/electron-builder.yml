@@ -52,11 +52,16 @@ mac:
   artifactName: zoveli-${version}-macos-${arch}-desktop-setup.${ext}
 linux:
   icon: build/icon.png
+  # The workspace package name (@zoveli/desktop) is not a safe executable
+  # name, so pin the AppImage binary name explicitly.
+  executableName: zoveli
   target:
     - target: AppImage
       arch:
         - x64
   category: Utility
   maintainer: Zoveli contributors <blessandy9104@gmail.com>
-  artifactName: zoveli-${version}-linux-${arch}-desktop.${ext}
+  # Only x64 is published; electron-builder expands ${arch} to x86_64 on
+  # Linux, which does not match the release asset contract.
+  artifactName: zoveli-${version}-linux-x64-desktop.${ext}
 publish: null
