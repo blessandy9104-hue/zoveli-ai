@@ -914,9 +914,13 @@ if (-not $Yes) {
 
 # Stage downloads under the app-owned state directory, never %TEMP%. Storage
 # Sense and third-party cleaners remove temp files without warning; that race
-# deleted the empty %TEMP%\zoveli-install-* directory mid-download.
+# deleted the empty %TEMP%\zoveli-install-* directory mid-download. Extraction
+# uses a short-lived %TEMP% directory instead: PyInstaller's _internal tree is
+# deep enough to exceed MAX_PATH when joined to a long profile path, and
+# tar.exe does not add \\?\ prefixes.
 $downloadRoot = Join-Path $StateDir 'staging'
 $temp = Join-Path $downloadRoot ('download-' + [guid]::NewGuid().ToString('N'))
+$extractRoot = $null
 $stageRoot = $null
 Write-InstallLog "temp.before-create path=$temp tempRoot=$downloadRoot freeMB=$([math]::Round((New-Object System.IO.DriveInfo ([System.IO.Path]::GetPathRoot($temp))).AvailableFreeSpace / 1MB, 1))"
 New-Item -ItemType Directory -Path $temp -Force | Out-Null
@@ -964,8 +968,9 @@ try {
     Warn 'Skipping checksum verification (-NoVerify).'
   }
 
-  $stage = Join-Path $temp 'extract'
-  New-Item -ItemType Directory -Path $stage | Out-Null
+  $extractRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('zoveli-extract-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+  $stage = Join-Path $extractRoot 'extract'
+  New-Item -ItemType Directory -Path $stage -Force | Out-Null
   & tar.exe -xzf $archivePath -C $stage
   if ($LASTEXITCODE -ne 0) {
     Fail "Could not extract the runtime archive (tar.exe failed). Antivirus software may have blocked a file in the archive; check Windows Security protection history.$(Get-BlockHint $archivePath)"
@@ -1143,6 +1148,9 @@ try {
   Write-InstallLog "temp.cleanup begin path=$temp exists=$(Test-Path -LiteralPath $temp)"
   if ($stageRoot -and (Test-Path -LiteralPath $stageRoot)) {
     Remove-Item -LiteralPath $stageRoot -Recurse -Force -ErrorAction SilentlyContinue
+  }
+  if ($extractRoot -and (Test-Path -LiteralPath $extractRoot)) {
+    Remove-Item -LiteralPath $extractRoot -Recurse -Force -ErrorAction SilentlyContinue
   }
   Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
   Write-InstallLog "temp.cleanup done path=$temp exists=$(Test-Path -LiteralPath $temp)"

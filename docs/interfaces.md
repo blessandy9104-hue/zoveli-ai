@@ -17,12 +17,16 @@ The Electron app in `apps/desktop` is the primary experience:
 Run it from a source checkout with `pnpm run desktop`. The desktop guide covers
 packaging and troubleshooting: [desktop.md](guides/desktop.md).
 
-Packaged Electron installers are not shipped yet, so the currently shipped
-one-command installs are the portable CLI runtime
-([install.sh](../install/install.sh), Linux and macOS) and the Docker browser UI
-([install-docker.sh](../install/install-docker.sh)). Desktop remains the primary
-surface in the source tree and the place where new user-facing work lands
-first.
+Packaged Electron installers are published for Windows x64, macOS arm64/Intel,
+and Linux x64. They bundle the local server and mathcore sidecar, install per
+user, and keep the vault in `~/.zoveli`. The portable CLI runtime
+([install.sh](../install/install.sh), Linux and macOS) remains the one-command
+path for automation, headless machines, and platforms without a packaged app;
+the Docker browser UI ([install-docker.sh](../install/install-docker.sh)) remains
+an experimental fallback. Desktop remains the primary surface and the place
+where new user-facing work lands first. See the
+[desktop guide](guides/desktop.md#packaged-installers) for build and acceptance
+details.
 
 ## Tier 2 — CLI (supported automation surface)
 

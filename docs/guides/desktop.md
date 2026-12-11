@@ -63,8 +63,44 @@ ZOVELI_DESKTOP_SMOKE=1 pnpm --filter @zoveli/desktop start
 
 ## Packaged installers
 
-Not shipped: packaged Electron `.exe`/`.dmg`/`.AppImage` builds require
-`electron-builder` configuration, which is intentionally not in this repo. The
-development shell above is the supported desktop path. The portable CLI runtime
-does ship unsigned macOS `.dmg` and Windows `.exe` installers; see the
-[Sovereign Install Guide](../INSTALL_GUIDE.md).
+Release builds publish unsigned Electron installers for Windows x64, macOS
+arm64/Intel, and Linux x64. The package contains:
+
+- `bundle/main.cjs` - Electron shell (spawns the local server as Node);
+- `bundle/server.cjs` - the local server and every workspace plugin, bundled by
+  esbuild so no `node_modules` tree is required;
+- `bundle/vendor/lenis.min.js` - the pinned same-origin scroll runtime;
+- `resources/mathcore/` - the PyInstaller sidecar, kept outside `app.asar` so it
+  stays executable;
+- `resources/trusted_kb/` - the curated offline knowledge base.
+
+Build one locally (requires `pnpm build` and a mathcore runtime):
+
+```bash
+pnpm run build
+pnpm run package:mathcore          # or reuse release/mathcore-<platform>-<arch>
+pnpm run package:desktop:win       # Windows NSIS installer
+pnpm run package:desktop:mac       # macOS DMG (both arches)
+pnpm run package:desktop:linux     # Linux AppImage x64
+```
+
+Artifacts land in `release/desktop/`:
+
+- `zoveli-<version>-windows-x64-desktop-setup.exe`
+- `zoveli-<version>-macos-arm64-desktop-setup.dmg`
+- `zoveli-<version>-macos-x64-desktop-setup.dmg`
+- `zoveli-<version>-linux-x64-desktop.AppImage`
+
+The [Desktop Installers workflow](../../.github/workflows/desktop-installers.yml)
+builds, smoke-tests, attests, and attaches these to a published release. The
+Windows job also runs [desktop-acceptance.ps1](../../scripts/desktop-acceptance.ps1):
+silent install, headless app smoke, bundled mathcore verification through
+`/api/run`, silent uninstall, and vault preservation. Builds are unsigned by
+design; see the [Sovereign Install Guide](../INSTALL_GUIDE.md#desktop-app-installers).
+
+For headless verification of a built tree, set
+`ZOVELI_DESKTOP_SMOKE=1` and optionally
+`ZOVELI_DESKTOP_SMOKE_REPORT=<path>`. The app starts the server, waits for
+`/health`, writes a JSON report, and exits without opening a window. The server
+child runs with `ELECTRON_RUN_AS_NODE=1`; without it Electron would start a
+second full app instead of the server.

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   dmgCommand,
@@ -30,6 +32,18 @@ describe('installer packaging', () => {
       'Source: "C:\\repo\\release\\zoveli-0.8.0-windows-x64\\*"'
     );
     expect(script).toContain('PrivilegesRequired=lowest');
+  });
+
+  it('extracts the Windows runtime outside deep state paths', () => {
+    // PyInstaller's _internal tree can exceed MAX_PATH when joined to a deep
+    // profile path, and tar.exe does not add \\?\ prefixes. Extraction must use
+    // a short-lived %TEMP% root, never the state staging directory.
+    const installer = readFileSync(
+      join(process.cwd(), 'install', 'install-zoveli-runtime.ps1'),
+      'utf8'
+    );
+    expect(installer).toContain('[System.IO.Path]::GetTempPath()');
+    expect(installer).not.toContain("$stage = Join-Path $temp 'extract'");
   });
 
   it('generates a compressed macOS disk image command', () => {

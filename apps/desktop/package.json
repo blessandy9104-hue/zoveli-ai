@@ -3,11 +3,18 @@
   "version": "0.1.7",
   "private": true,
   "description": "Zoveli desktop shell (Electron): spawns the local web server and opens it in a window",
+  "author": "Andy <blessandy9104@gmail.com>",
+  "license": "MIT",
   "main": "dist/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "electron .",
     "start": "electron .",
+    "bundle": "node ../../scripts/build-desktop.mjs",
+    "package": "pnpm run bundle && electron-builder --config electron-builder.yml",
+    "package:win": "pnpm run bundle && electron-builder --win nsis --x64 --config electron-builder.yml",
+    "package:mac": "pnpm run bundle && electron-builder --mac dmg --config electron-builder.yml",
+    "package:linux": "pnpm run bundle && electron-builder --linux AppImage --x64 --config electron-builder.yml",
     "test": "vitest run --passWithNoTests",
     "lint": "oxlint",
     "clean": "echo clean"
@@ -21,7 +28,8 @@
   },
   "devDependencies": {
     "electron": "^44.11.6",
-    "vitest": "catalog:",
-    "oxlint": "catalog:"
+    "electron-builder": "26.18.0",
+    "oxlint": "catalog:",
+    "vitest": "catalog:"
   }
 }

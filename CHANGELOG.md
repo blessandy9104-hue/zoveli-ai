@@ -11,6 +11,13 @@ the new section **before** running `pnpm release:check --release`.
 
 ### Added
 
+- Add packaged Electron desktop installers: Windows x64 NSIS, macOS arm64/Intel
+  DMG, and Linux x64 AppImage. The bundle contains the local server, every
+  default plugin, the PyInstaller mathcore sidecar, and the curated knowledge
+  base, so it needs no Node, Python, or pnpm. The
+  `desktop-installers.yml` workflow builds, smoke-tests, attests, and attaches
+  the unsigned artifacts; Windows acceptance covers silent install, app startup,
+  bundled math verification, uninstall, and vault preservation.
 - Add an opt-in desktop maintenance loop. `ZOVELI_MAINTENANCE_LOOP=1` calls
   `maintenance_tick` every 60 seconds by default
   (`ZOVELI_MAINTENANCE_INTERVAL_MS`, minimum 10 seconds). Only due read-only
@@ -94,6 +101,11 @@ the new section **before** running `pnpm release:check --release`.
 
 ### Fixed
 
+- The Windows runtime installer extracts archives under a short-lived `%TEMP%`
+  root instead of the deep state staging directory. `tar.exe` could not create
+  PyInstaller's `_internal` tree when the profile path was long and Windows
+  long-path support was disabled; the real-hardware acceptance run reproduced
+  the failure and now covers it.
 - The `@zoveli/cli` package `build` script now compiles the CLI and its
   workspace dependencies, so a subpath build works from a clean checkout.
   The previous `tsdown` invocation failed with "No input files"; `dev` now

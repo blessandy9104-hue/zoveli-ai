@@ -18,6 +18,9 @@ allowBuilds:
   # their scripts. pnpm 11 hard-fails when a script has no decision.
   '@google/genai': false
   protobufjs: false
+  # Squirrel.Windows is not a target (NSIS is), so its packaging helper never
+  # needs to run; denying keeps installs reproducible.
+  electron-winstaller: false
 
 catalog:
   typescript: ^5.3.0

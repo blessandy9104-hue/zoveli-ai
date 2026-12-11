@@ -22,10 +22,49 @@ platform-issued identity. See [Why unsigned?](#why-unsigned) below.
    AppLocker, WDAC, and Gatekeeper can be enforced centrally, and bypassing them
    may violate policy.
 
+## Desktop app installers
+
+The packaged Electron desktop app is the primary experience. Release builds
+publish these unsigned assets:
+
+- `zoveli-<version>-windows-x64-desktop-setup.exe` - per-user NSIS installer;
+  installs under `%LOCALAPPDATA%\Programs\Zoveli` with Start Menu and desktop
+  shortcuts, no administrator rights.
+- `zoveli-<version>-macos-arm64-desktop-setup.dmg` and
+  `zoveli-<version>-macos-x64-desktop-setup.dmg` - disk images; drag **Zoveli**
+  to **Applications**.
+- `zoveli-<version>-linux-x64-desktop.AppImage` - a single executable; make it
+  executable and run it. No system install is performed.
+
+The package bundles the local server, every default plugin, the PyInstaller
+mathcore sidecar, and the curated knowledge base. It needs no Node, Python,
+pnpm, Git, or compiler toolchain. The vault stays in `~/.zoveli` across upgrades
+and uninstalls.
+
+First launch follows the same Sovereign Distribution rules as the runtime
+installers: Windows SmartScreen may show **Windows protected your PC**, and
+Gatekeeper may require **Open Anyway**. Verify the download first:
+
+```bash
+gh attestation verify zoveli-<version>-windows-x64-desktop-setup.exe \
+  --repo blessandy9104-hue/zoveli-ai \
+  --signer-workflow blessandy9104-hue/zoveli-ai/.github/workflows/desktop-installers.yml
+```
+
+**Desktop platform status:** on 2026-12-10 the Windows x64 installer passed
+acceptance on real Windows 11 x64 client hardware (HP EliteBook 840 G3):
+silent install, headless app startup, bundled mathcore verification
+(17*23=391 VERIFIED), silent uninstall, and vault preservation. CI also builds
+and smoke-tests the macOS arm64/Intel DMGs and the Linux x64 AppImage, but those
+were not run on physical hardware. Windows ARM64 desktop installers are
+experimental and allowed to fail; Linux ARM64 desktop installers are not
+published. Use the portable runtime archive on those platforms. The Electron
+build is not OS-code-signed.
+
 ## Linux and macOS (one command)
 
-The primary install is the portable runtime. It needs no Git, Node, Python,
-pnpm, or compiler toolchain:
+The primary one-command install is the portable runtime. It needs no Git, Node,
+Python, pnpm, or compiler toolchain:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/blessandy9104-hue/zoveli-ai/main/install/install.sh | sh
@@ -95,7 +134,11 @@ The Windows one-command installer is tested on the `windows-latest` x64 runner
 child process pinned to **Restricted**, using a path with spaces and a non-ASCII
 user profile. Install, doctor, idempotent rerun, PATH opt-in, uninstall, vault
 preservation, purge, protected-directory refusal, and Mark-of-the-Web
-unblocking are covered. Real Windows 10/11 x64 client hardware, Windows on
+unblocking are covered. The `v0.1.7` archive also passed the same acceptance on
+real Windows 11 x64 client hardware on 2026-12-10 (HP EliteBook 840 G3, build
+26100). That run found a long-path extraction failure: `tar.exe` could not create
+PyInstaller's deep `_internal` tree under a long profile path. Extraction now
+uses a short `%TEMP%` root and no longer depends on LongPathsEnabled. Windows on
 ARM64 hardware, older Windows builds, corporate-managed machines, and real
 SmartScreen/antivirus blocks remain **untested**. CI builds a native
 `windows-arm64` archive on the `windows-11-arm` runner and publishes its
@@ -259,10 +302,13 @@ ask IT first; central policy may prohibit the install entirely.
 > in memory and does not require launching the unsigned `.exe` installer. If
 > policy still blocks the bundled executables, ask your IT administrator.
 
-### Unsigned `.exe` installer (alternative)
+### Unsigned runtime `.exe` installer (alternative)
 
-The Windows `.exe` is `zoveli-0.1.3-windows-x64-setup.exe` (the version changes
-with each release). It is x64-only and installs the same runtime per user.
+The runtime `.exe` is `zoveli-<version>-windows-x64-setup.exe` (the version
+changes with each release). It is x64-only and installs the same runtime per
+user under `%LOCALAPPDATA%\Zoveli`. This is distinct from the packaged Electron
+desktop installer, which is named `...-desktop-setup.exe` and installs under
+`%LOCALAPPDATA%\Programs\Zoveli`.
 
 1. Download the `.exe` from the official Releases page.
 2. Double-click the installer.

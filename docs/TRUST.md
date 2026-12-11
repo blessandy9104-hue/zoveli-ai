@@ -192,10 +192,11 @@ URLs, and more than five redirects are rejected, so a release lookup cannot be
 redirected to another machine on your network. The downloaded archive is
 checked against its published SHA-256 before the installer runs.
 
-Release builds publish **unsigned** macOS `.dmg` and Windows `.exe` installers
-under the Sovereign Distribution model, in addition to the checksummed `.tar.gz`
-archives. The installers carry GitHub build-provenance attestations. macOS
-Gatekeeper and Windows SmartScreen will warn on first launch; the
+Release builds publish **unsigned** macOS `.dmg`, Windows `.exe`, and packaged
+Electron desktop installers under the Sovereign Distribution model, in addition
+to the checksummed `.tar.gz` archives. The installers carry GitHub
+build-provenance attestations. macOS Gatekeeper and Windows SmartScreen will
+warn on first launch; the
 [Sovereign Install Guide](INSTALL_GUIDE.md) documents the expected steps. The
 portable installers can also report the installed and target versions without
 changing anything (`--check` / `-Check`).

@@ -1,0 +1,304 @@
+name: Desktop Installers
+
+# Builds the packaged Electron desktop app. The portable CLI runtime keeps its
+# own installers in Runtime Artifacts; this workflow is only the primary
+# desktop surface. Official builds are unsigned under the Sovereign
+# Distribution model; see docs/INSTALL_GUIDE.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag to attach installers to (e.g. v0.1.7); leave empty to build only'
+        required: false
+        type: string
+      platforms:
+        description: 'Platform(s) to build'
+        required: false
+        default: all
+        type: choice
+        options:
+          - all
+          - windows-x64
+          - windows-arm64
+          - macos-arm64
+          - macos-x64
+          - linux-x64
+  release:
+    types: [published]
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - 'scripts/build-desktop.mjs'
+      - 'scripts/desktop-acceptance.ps1'
+      - 'scripts/build-mathcore-runtime.mjs'
+      - 'mathcore/**'
+      - 'trusted_kb/**'
+      - '.github/workflows/desktop-installers.yml'
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22'
+  PYTHON_VERSION: '3.11'
+  PNPM_VERSION: '11.7.0'
+
+jobs:
+  setup:
+    name: Select platforms
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - id: select
+        env:
+          # Pull requests exercise only the Windows x64 installer; releases and
+          # manual dispatches build the full platform set.
+          PLATFORMS: ${{ github.event_name == 'pull_request' && 'windows-x64' || inputs.platforms || 'all' }}
+        run: |
+          node -e '
+            const all = [
+              { runner: "windows-latest", platform: "windows-x64" },
+              { runner: "windows-11-arm", platform: "windows-arm64" },
+              { runner: "macos-latest", platform: "macos-arm64" },
+              { runner: "macos-15-intel", platform: "macos-x64" },
+              { runner: "ubuntu-22.04", platform: "linux-x64" },
+            ];
+            const selected = process.env.PLATFORMS;
+            const include = selected === "all" ? all : all.filter((entry) => entry.platform === selected);
+            if (include.length === 0) {
+              console.error(`unknown platform: ${selected}`);
+              process.exit(1);
+            }
+            console.log(`matrix=${JSON.stringify({ include })}`);
+          ' >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build (${{ matrix.platform }})
+    needs: setup
+    runs-on: ${{ matrix.runner }}
+    # Windows ARM64 is experimental until the Electron/NSIS toolchain and the
+    # PyInstaller sidecar are proven on native ARM64 hardware. A failure simply
+    # publishes no windows-arm64 desktop installer.
+    continue-on-error: ${{ matrix.platform == 'windows-arm64' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.setup.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v2
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libarchive-tools
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Install packaging tools
+        run: python -m pip install --disable-pip-version-check pyinstaller -e ./mathcore
+
+      - name: Build mathcore runtime
+        run: node scripts/build-mathcore-runtime.mjs
+
+      - name: Build desktop bundle
+        run: node scripts/build-desktop.mjs
+
+      - name: Package Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $arch = if ('${{ matrix.platform }}' -eq 'windows-arm64') { 'arm64' } else { 'x64' }
+          pnpm --filter @zoveli/desktop exec electron-builder --win nsis "--$arch" --config electron-builder.yml
+          if ($LASTEXITCODE -ne 0) { throw "electron-builder exited with $LASTEXITCODE" }
+
+      - name: Package macOS disk image
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          arch='${{ matrix.platform }}'
+          arch="${arch#macos-}"
+          pnpm --filter @zoveli/desktop exec electron-builder --mac dmg "--$arch" --config electron-builder.yml
+
+      - name: Package Linux AppImage
+        if: runner.os == 'Linux'
+        shell: bash
+        run: pnpm --filter @zoveli/desktop exec electron-builder --linux AppImage --x64 --config electron-builder.yml
+
+      - name: Windows installer acceptance
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem release/desktop -Filter 'zoveli-*-desktop-setup.exe' | Select-Object -First 1).FullName
+          if (-not $installer) { throw 'no desktop installer found' }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/desktop-acceptance.ps1 -Installer $installer
+          if ($LASTEXITCODE -ne 0) { throw "desktop acceptance exited with $LASTEXITCODE" }
+
+      - name: macOS app smoke
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app="$(find release/desktop -maxdepth 2 -name 'Zoveli.app' -print -quit)"
+          test -n "$app"
+          report="$PWD/desktop-smoke.json"
+          ZOVELI_DESKTOP_SMOKE=1 ZOVELI_DESKTOP_PORT=3097 ZOVELI_DESKTOP_SMOKE_REPORT="$report" \
+            "$app/Contents/MacOS/Zoveli"
+          test -f "$report"
+          node -e 'const r=require(process.argv[1]); if(!r.ok) { console.error(r); process.exit(1) }' "$report"
+
+      - name: Linux AppImage smoke
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          appimage="$(find release/desktop -maxdepth 1 -name '*.AppImage' -print -quit)"
+          test -n "$appimage"
+          chmod +x "$appimage"
+          report="$PWD/desktop-smoke.json"
+          xvfb-run -a env ZOVELI_DESKTOP_SMOKE=1 ZOVELI_DESKTOP_PORT=3097 ZOVELI_DESKTOP_SMOKE_REPORT="$report" \
+            "$appimage" --appimage-extract-and-run --no-sandbox
+          test -f "$report"
+          node -e 'const r=require(process.argv[1]); if(!r.ok) { console.error(r); process.exit(1) }' "$report"
+
+      - name: Attest Windows installer
+        if: github.event_name != 'pull_request' && runner.os == 'Windows'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/desktop/*.exe
+
+      - name: Attest macOS installer
+        if: github.event_name != 'pull_request' && runner.os == 'macOS'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/desktop/*.dmg
+
+      - name: Attest Linux installer
+        if: github.event_name != 'pull_request' && runner.os == 'Linux'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/desktop/*.AppImage
+
+      - name: Upload Windows installer
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zoveli-desktop-${{ matrix.platform }}
+          path: release/desktop/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload macOS installer
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zoveli-desktop-${{ matrix.platform }}
+          path: release/desktop/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Linux installer
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zoveli-desktop-${{ matrix.platform }}
+          path: release/desktop/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Attach desktop installers
+    if: |
+      always() && !cancelled() &&
+      (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: zoveli-desktop-*
+          path: desktop-assets
+          merge-multiple: true
+
+      - name: Verify assets match the release version
+        env:
+          TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          expected="${TAG#v}"
+          if ! printf '%s' "$expected" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::release tag '$TAG' is not a vX.Y.Z tag"
+            exit 1
+          fi
+          shopt -s nullglob
+          assets=(desktop-assets/*)
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "::error::no desktop assets were downloaded"
+            exit 1
+          fi
+          for asset in "${assets[@]}"; do
+            name="$(basename "$asset")"
+            case "$name" in
+              "zoveli-${expected}-"*) ;;
+              *)
+                echo "::error::$name does not belong to release $TAG"
+                exit 1
+                ;;
+            esac
+          done
+
+      - name: Verify required desktop installers
+        if: github.event_name == 'release'
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=0
+          for platform in windows-x64 macos-arm64 macos-x64 linux-x64; do
+            if [ -z "$(find desktop-assets -name "zoveli-*-${platform}-desktop-*" -print -quit)" ]; then
+              echo "::error::missing desktop installer for ${platform}"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Refusing to publish a partial desktop installer set."
+            exit 1
+          fi
+          if [ -n "$(find desktop-assets -name 'zoveli-*-windows-arm64-desktop-*' -print -quit)" ]; then
+            echo "windows-arm64 desktop installer present; it will be published."
+          else
+            echo "windows-arm64 desktop installer absent; the experimental leg did not produce one."
+          fi
+
+      - uses: softprops/action-gh-release@v1
+        with:
+          tag_name: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+          files: |
+            desktop-assets/**/*.exe
+            desktop-assets/**/*.dmg
+            desktop-assets/**/*.AppImage

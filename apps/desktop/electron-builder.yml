@@ -1,0 +1,62 @@
+# Electron desktop installers (unsigned Sovereign Distribution builds).
+#
+# scripts/build-desktop.mjs produces ./bundle first. The mathcore sidecar is
+# kept outside app.asar so it stays executable. Signing is intentionally
+# disabled; see docs/INSTALL_GUIDE.md for first-launch guidance.
+appId: com.zoveli.desktop
+productName: Zoveli
+copyright: Copyright (c) Zoveli contributors
+asar: false
+npmRebuild: false
+directories:
+  output: ../../release/desktop
+  buildResources: build
+extraMetadata:
+  main: bundle/main.cjs
+files:
+  - bundle/main.cjs
+  - bundle/server.cjs
+  - bundle/vendor/**/*
+  - package.json
+extraResources:
+  - from: bundle/mathcore
+    to: mathcore
+  - from: bundle/trusted_kb
+    to: trusted_kb
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: zoveli-${version}-windows-${arch}-desktop-setup.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Zoveli
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+mac:
+  icon: build/icon.png
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  category: public.app-category.productivity
+  identity: null
+  hardenedRuntime: false
+  artifactName: zoveli-${version}-macos-${arch}-desktop-setup.${ext}
+linux:
+  icon: build/icon.png
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  category: Utility
+  maintainer: Zoveli contributors <blessandy9104@gmail.com>
+  artifactName: zoveli-${version}-linux-${arch}-desktop.${ext}
+publish: null

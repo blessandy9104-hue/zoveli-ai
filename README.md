@@ -4,12 +4,14 @@
 
 > The assistant that proves its math, runs on your hardware, and never trains on your data.
 
-> **Product scope:** the **Desktop app** is the primary interface in the source
-> tree. Packaged Electron installers are not shipped yet, so the currently
-> shipped one-command install is the **portable CLI runtime**. The CLI remains
-> supported for automation and headless use; the browser/web UI is experimental
-> and other surfaces are community-supported. Every surface shares the same
-> local runtime: verified math, local memory, and local tools. See
+> **Product scope:** the **Desktop app** is the primary interface. Packaged
+> Electron installers are published on the
+> [Releases page](https://github.com/blessandy9104-hue/zoveli-ai/releases) for
+> Windows x64, macOS arm64/Intel, and Linux x64. The **portable CLI runtime**
+> remains the one-command path for automation, headless machines, and platforms
+> without a packaged app. The browser/web UI is experimental and other surfaces
+> are community-supported. Every surface shares the same local runtime: verified
+> math, local memory, and local tools. See
 > [docs/interfaces.md](docs/interfaces.md) for the support tiers and
 > [docs/core-plugins.md](docs/core-plugins.md) for what counts as core vs experimental.
 
@@ -84,7 +86,26 @@ open source, local-first, publicly built, and yours to inspect.
 
 ## Install
 
-### Linux and macOS (one command)
+### Desktop app (packaged Electron)
+
+Download the installer for your platform from the
+[latest release](https://github.com/blessandy9104-hue/zoveli-ai/releases/latest):
+
+- `zoveli-<version>-windows-x64-desktop-setup.exe` (Windows 10/11 x64)
+- `zoveli-<version>-macos-arm64-desktop-setup.dmg` (Apple Silicon)
+- `zoveli-<version>-macos-x64-desktop-setup.dmg` (Intel Mac)
+- `zoveli-<version>-linux-x64-desktop.AppImage` (Linux x64)
+
+The desktop package bundles the local server, the PyInstaller mathcore sidecar,
+and the curated knowledge base, so it needs no Node, Python, or pnpm. It installs
+per user and keeps the vault in `~/.zoveli` across upgrades and uninstalls. The
+builds are unsigned by design: expect a one-time SmartScreen or Gatekeeper
+prompt. See the [Sovereign Install Guide](docs/INSTALL_GUIDE.md#desktop-app-installers)
+for first-launch steps and acceptance coverage. Windows ARM64 and Linux ARM64
+desktop installers are not published; use the portable runtime archive on those
+platforms.
+
+### Linux and macOS runtime (one command)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/blessandy9104-hue/zoveli-ai/main/install/install.sh | sh
@@ -130,20 +151,23 @@ arm64 GitHub runners, the macOS arm64 and Intel GitHub runners, and the
 opt-in, uninstall, and vault preservation). Windows is also tested under both
 Windows PowerShell 5.1 and PowerShell 7 with the child process pinned to the
 **Restricted** execution policy; the PowerShell acceptance uses a path with
-spaces and a non-ASCII user profile. **No new clean-VM verification was run
-for `v0.1.7`; this release is build-verified only.** Linux x64 passed the
-five-step clean-VM checklist on 2026-12-03 for `v0.1.6` (fresh Firecracker VM,
-non-root user), and that record does not cover `v0.1.7`. A true fresh VM for
-macOS or Windows, non-CI arm64 hardware, older macOS releases, and non-Ubuntu
-distributions remain **untested**. Real Windows 10/11 x64 client hardware,
-Windows on ARM64 hardware, older Windows builds, corporate-managed machines,
-and real SmartScreen/antivirus blocks also remain **untested**; Windows CI runs
-on Windows Server 2025 rather than a Windows 11 client. CI now builds the native
-`windows-arm64` runtime and publishes its archive and checksum, but that leg is
-still non-blocking and no real ARM64 client hardware has run the installer, so
-treat ARM64 as build-verified but hardware-untested. When a release has no
-ARM64 asset, the installer stops with a clear message instead of using x64.
-Release `v0.1.4` includes the CI-built `linux-arm64` archive and
+spaces and a non-ASCII user profile. On 2026-12-10 the `v0.1.7` runtime archive
+and the packaged desktop installer passed acceptance on real **Windows 11 x64
+client hardware** (HP EliteBook 840 G3, Windows 11 build 26100): runtime
+install, doctor, PATH opt-in, idempotent rerun, force reinstall, uninstall,
+vault preservation, purge, protected-directory refusal, and Mark-of-the-Web
+unblocking; desktop silent install, app smoke, bundled mathcore verification
+(17*23=391 VERIFIED), and uninstall. That run found and fixed a long-path
+extraction failure (`tar.exe` plus PyInstaller's `_internal` tree); extraction
+now uses a short `%TEMP%` root. **No fresh-VM verification was run for
+`v0.1.7`.** A true fresh VM for macOS or Windows, non-CI arm64 hardware, older
+macOS releases, and non-Ubuntu distributions remain **untested**. Windows on
+ARM64 hardware and real SmartScreen/antivirus blocks also remain **untested**;
+Windows CI runs on Windows Server 2025 rather than a Windows 11 client. CI
+builds the native `windows-arm64` runtime and the desktop installer leg is
+experimental, so treat ARM64 as build-verified but hardware-untested. When a
+release has no ARM64 asset, the installer stops with a clear message instead of
+using x64. Release `v0.1.4` includes the CI-built `linux-arm64` archive and
 `zoveli doctor`, so the one-command installers run the full doctor check on
 every platform. Release `v0.1.3` predates both.
 
@@ -269,7 +293,8 @@ The Windows installer leaves `PATH` unchanged by default and prints the full
 State defaults to `~/.zoveli` (`%USERPROFILE%\.zoveli` on Windows) and survives
 upgrades. Later, `zoveli update --check` reports new releases and
 `zoveli update` verifies the published SHA-256 before upgrading. Release builds
-also publish unsigned macOS `.dmg` and Windows `.exe` installers; see the
+also publish unsigned runtime `.dmg`/`.exe` installers and the packaged Electron
+desktop installers listed above; see the
 [Sovereign Install Guide](docs/INSTALL_GUIDE.md) for first-launch steps.
 
 ### Docker Compose (local development)
@@ -343,7 +368,7 @@ your machine. A cloud provider sees only the chat text you send. See
 
 | Tier | Surface                                                | Status                                      |
 | ---- | ------------------------------------------------------ | ------------------------------------------- |
-| 1    | **Desktop (Electron)** — onboarding, chat, local tools | **Primary in source; installers not shipped** |
+| 1    | **Desktop (Electron)** — onboarding, chat, local tools | **Primary; packaged installers shipped**     |
 | 2    | **CLI** — scripts, servers, CI, headless machines      | **Supported; shipped portable runtime**     |
 | 3    | Browser/web UI served over HTTP                        | Experimental                                |
 | —    | TUI wrappers, editor/messaging integrations            | Community-supported                         |
