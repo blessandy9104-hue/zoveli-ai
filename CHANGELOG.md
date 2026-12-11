@@ -9,6 +9,8 @@ the new section **before** running `pnpm release:check --release`.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-11
+
 ### Added
 
 - Add packaged Electron desktop installers: Windows x64 NSIS, macOS arm64/Intel

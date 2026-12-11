@@ -1,6 +1,6 @@
 {
   "name": "@zoveli/soul",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Constructed soul layer: constitution, creed, voice, and approval gate",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

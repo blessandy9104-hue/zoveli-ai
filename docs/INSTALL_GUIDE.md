@@ -121,9 +121,9 @@ pass `--dir` to change it. State always stays in `~/.zoveli` until `--purge`.
 and on the macOS arm64 and Intel GitHub runners (install, doctor, idempotent
 rerun, uninstall, vault preservation). Linux x64 also passed the five-step
 clean-VM checklist on 2026-12-03 for `v0.1.6` (fresh Firecracker VM, non-root
-user); `v0.1.7` did not repeat that run. A true fresh VM for macOS or Windows,
-non-CI arm64 hardware, older macOS releases, and non-Ubuntu distributions are
-**untested**.
+user); `v0.1.7` and `v0.1.8` did not repeat that run. A true fresh VM for macOS
+or Windows, non-CI arm64 hardware, older macOS releases, and non-Ubuntu
+distributions are **untested**.
 Release `v0.1.3` has no `linux-arm64` archive; arm64 Linux installs work once a
 release containing the CI-built archive is published. Release `v0.1.3` also
 predates `zoveli doctor`; the installer warns once and continues, and the doctor

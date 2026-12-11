@@ -160,7 +160,7 @@ unblocking; desktop silent install, app smoke, bundled mathcore verification
 (17*23=391 VERIFIED), and uninstall. That run found and fixed a long-path
 extraction failure (`tar.exe` plus PyInstaller's `_internal` tree); extraction
 now uses a short `%TEMP%` root. **No fresh-VM verification was run for
-`v0.1.7`.** A true fresh VM for macOS or Windows, non-CI arm64 hardware, older
+`v0.1.8`.** A true fresh VM for macOS or Windows, non-CI arm64 hardware, older
 macOS releases, and non-Ubuntu distributions remain **untested**. Windows on
 ARM64 hardware and real SmartScreen/antivirus blocks also remain **untested**;
 Windows CI runs on Windows Server 2025 rather than a Windows 11 client. CI

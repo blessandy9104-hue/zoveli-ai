@@ -1,6 +1,6 @@
 {
   "name": "@zoveli/cli",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Zoveli AI command-line assistant and local MCP server",
   "bin": {
     "zoveli": "./dist/cli.js",
