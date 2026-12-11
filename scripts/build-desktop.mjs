@@ -38,7 +38,10 @@ function platformSlug(platform = process.platform) {
 export function resolveMathcoreDir(root) {
   const binary = process.platform === 'win32' ? 'mathcore-mcp.exe' : 'mathcore-mcp';
   for (const candidate of [root, join(root, 'mathcore-mcp')]) {
-    if (existsSync(join(candidate, binary))) return candidate;
+    const file = join(candidate, binary);
+    // On POSIX the nested directory is also named mathcore-mcp, so a plain
+    // existsSync would mistake the directory for the executable.
+    if (existsSync(file) && statSync(file).isFile()) return candidate;
   }
   return null;
 }

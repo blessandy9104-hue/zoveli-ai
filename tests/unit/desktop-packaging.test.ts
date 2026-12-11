@@ -50,6 +50,14 @@ describe('desktop packaging', () => {
     expect(resolveMathcoreDir(root)).toBeNull();
   });
 
+  it('ignores a directory that happens to have the binary name', () => {
+    // On POSIX the nested PyInstaller directory is named mathcore-mcp, the
+    // same as the executable, so the flattened check must require a file.
+    const root = tempRoot();
+    mkdirSync(join(root, binaryName()));
+    expect(resolveMathcoreDir(root)).toBeNull();
+  });
+
   it('names Linux desktop assets for the release contract', () => {
     // electron-builder expands ${arch} to x86_64 on Linux, which would break
     // the documented linux-x64 asset name; the executable also cannot use the
