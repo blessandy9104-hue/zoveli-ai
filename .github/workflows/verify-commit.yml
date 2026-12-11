@@ -30,6 +30,11 @@ env:
   # Downgrade that to a warning; the checked-out allowBuilds list still decides
   # which scripts actually execute.
   PNPM_CONFIG_STRICT_DEP_BUILDS: 'false'
+  # Pre-0e516b2 trees asserted empty CLI stderr, while current Node 22 emits an
+  # ExperimentalWarning when node:sqlite loads. Later commits tolerate that
+  # warning explicitly, so suppress the warning class instead of failing old
+  # trees for runtime drift.
+  NODE_OPTIONS: '--disable-warning=ExperimentalWarning'
 
 jobs:
   core-checks:
@@ -148,13 +153,16 @@ jobs:
         if: steps.checks.outputs.perf_check == 'true'
         run: node scripts/perf-check.mjs
 
+      # Trees before 38395fa shared a fixed /tmp vault name across parallel
+      # test files, so one worker's cleanup could delete another's fixtures.
+      # Serialize files for a deterministic historical result.
       - name: Run unit tests
         if: steps.checks.outputs.test == 'true'
-        run: pnpm test
+        run: pnpm test -- --maxWorkers=1
 
       - name: Run integration tests
         if: steps.checks.outputs.integration == 'true'
-        run: pnpm test -- tests/integration
+        run: pnpm test -- tests/integration --maxWorkers=1
 
       - name: Run production dependency audit
         run: pnpm audit --prod --audit-level=high

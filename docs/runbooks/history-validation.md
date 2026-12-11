@@ -24,17 +24,22 @@ Binary files, files over 2 MiB, and generated directories (`node_modules/`,
 `dist/`, `coverage/`, `release/`, `playwright-report/`) are skipped. Deleted
 files are excluded with `--diff-filter=d`.
 
-The audit is intentionally static. Installing dependencies, building, and
-running the full unit, Python, and browser suites for each of ~200 historical
-commits would take hours and would mostly test unsupported historical
-toolchains. Instead:
+The static audit is cheap and runs anywhere. It is not the only per-commit
+check: `.github/workflows/verify-commit.yml` can backfill commits that never
+received their own push or pull_request run, such as native auto-merge commits
+created with the repository `GITHUB_TOKEN`. It checks out the requested
+revision and runs the build, lint, typecheck, unit, integration, plugin, perf,
+release, mathcore, and E2E checks that the tree actually provides.
 
-- **Per commit:** syntax, JSON, Python AST, conflict markers, and whitespace.
-- **At `HEAD`:** the complete unit, integration, Python, lint, typecheck,
-  build, and end-to-end suites described below and in CI.
+- **Static audit (any range):** syntax, JSON, Python AST, conflict markers,
+  and whitespace.
+- **On-demand per commit (repository writers):** the checks present at that
+  revision, using the current runner toolchain.
+- **At `HEAD`:** the complete gate on every push.
 
 This split is recorded here so the claim is precise: every commit is
-syntactically valid and conflict-free; the current tip is fully tested.
+syntactically valid and conflict-free; revisions without their own CI run can
+be backfilled; the current tip is fully tested.
 
 ## Run the audit
 
@@ -65,6 +70,45 @@ first commit (`56b66a8`) through the v0.8 branch tip and reported:
   history stays immutable.
 
 Re-run the command for the current counts; the numbers move as commits land.
+
+## Per-commit verification backfill
+
+Use `verify-commit.yml` for a commit that has no CI run of its own. Only
+repository writers can dispatch it, and the revision must be a full
+40-character lowercase SHA that is already an ancestor of `main`:
+
+```bash
+gh workflow run verify-commit.yml --ref main \
+  -f revision=<40-character-sha>
+```
+
+The workflow checks out the requested revision, not `main`, and detects which
+scripts exist in that tree before running them. Missing current checks are
+reported as not applicable instead of failing. `Core Checks` runs build,
+typecheck, lint, unit tests, integration tests, plugin check, perf check,
+release check, mathcore tests, and the production dependency audit when the
+revision provides them. `E2E Tests` runs Playwright when the revision has a
+Playwright config.
+
+Adaptations for old trees, recorded so results are read honestly:
+
+- `PNPM_CONFIG_STRICT_DEP_BUILDS=false` downgrades pnpm 11's unreviewed
+  build-script gate to a warning. The checked-out `allowBuilds` list still
+  decides which scripts execute, and pnpm's non-boolean placeholder is recorded
+  as `false` before later pnpm commands run.
+- The current runner Node, Python, pnpm, and package manager versions are used.
+  A check can therefore fail for toolchain drift that did not exist when the
+  commit landed, such as a new Node experimental warning or a newly published
+  advisory. Triage those results before calling the commit broken.
+- E2E coverage is Linux only. macOS and Windows behavior is covered by the
+  current-tip CI and release acceptance, not by the backfill.
+- The backfill does not modify the checked-out source and does not rewrite
+  history. A confirmed defect on `main` gets a follow-up fix, not an amended
+  commit.
+
+Run the batch sequentially in small waves. Every dispatch creates two jobs, and
+GitHub Actions queues them behind the current-tip CI, so a full history backfill
+can take hours.
 
 ## End-to-end tests
 
@@ -127,9 +171,13 @@ newer, so a green local run on Node 24 is not a substitute for CI.
 
 ## Limitations
 
-- The audit does not execute tests, install dependencies, or build artifacts per
-  commit. A commit that is syntactically valid can still be semantically broken;
-  CI and release acceptance cover the tip.
+- The static audit does not execute tests, install dependencies, or build
+  artifacts per commit. Use `verify-commit.yml` when a revision needs the
+  executable checks too.
+- The per-commit backfill runs against current runner toolchains, not a
+  bit-for-bit reproduction of the environment at that commit. Toolchain drift
+  (new Node warnings, newly published advisories, dependency overrides) can
+  fail an old commit that was green at the time.
 - Whitespace warnings are advisory and allowed to remain.
 - Unsigned installer builds are exercised in the release workflow on macOS and
   Windows runners. Physical Gatekeeper and SmartScreen first-launch behavior is
