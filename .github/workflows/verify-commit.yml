@@ -25,6 +25,11 @@ env:
   NODE_VERSION: '22'
   PYTHON_VERSION: '3.11'
   PNPM_VERSION: '11.7.0'
+  # Historical trees predate pnpm 11's build-approval requirement, so an
+  # unreviewed postinstall script would fail the install before any check runs.
+  # Downgrade that to a warning; the checked-out allowBuilds list still decides
+  # which scripts actually execute.
+  PNPM_CONFIG_STRICT_DEP_BUILDS: 'false'
 
 jobs:
   core-checks:
@@ -99,6 +104,23 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # pnpm writes a non-boolean placeholder for each unreviewed build script.
+      # Later pnpm commands reject that placeholder, so record it as a denial
+      # after the install has completed.
+      - name: Record unreviewed build scripts
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const file = 'pnpm-workspace.yaml';
+          if (!fs.existsSync(file)) process.exit(0);
+          const source = fs.readFileSync(file, 'utf8');
+          const updated = source.replace(
+            /^(\s+[^:\n]+): set this to true or false$/gm,
+            (_, name) => `${name}: false`
+          );
+          if (updated !== source) fs.writeFileSync(file, updated);
+          NODE
 
       - name: Verify release metadata
         if: steps.checks.outputs.release_check == 'true'
@@ -193,6 +215,20 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Record unreviewed build scripts
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const file = 'pnpm-workspace.yaml';
+          if (!fs.existsSync(file)) process.exit(0);
+          const source = fs.readFileSync(file, 'utf8');
+          const updated = source.replace(
+            /^(\s+[^:\n]+): set this to true or false$/gm,
+            (_, name) => `${name}: false`
+          );
+          if (updated !== source) fs.writeFileSync(file, updated);
+          NODE
 
       # The regular CI job uses the matching Playwright container. This
       # workflow can verify older commits, so install the browsers for whichever
