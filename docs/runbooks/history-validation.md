@@ -122,7 +122,7 @@ grouped below; none were suppressed or marked green without evidence.
 | Production dependency audit | 2 | The lockfile pins `cross-spawn` 7.1.0, below the fixed 7.1.1 (GHSA-w3gc-668g-rf8f). `1d423b6` bumps the override; current `main` passes the audit. |
 | E2E auth rate limit | 14 | The 30/min per-IP limiter was tripped by five browser projects hitting one server. `9e85201` disables the limiter only when the test OTP echo is enabled. |
 | E2E CLI timeout | 15 | The Linux CLI kept the process alive after batch output and `/quit`, so all five projects timed out at 90s. `c0e7fc4` destroys stdin and adds an exit backstop. |
-| E2E web server start | 2 | The two 2026-10-11 trees run `tsdown --watch` with no entry point while their workspace override pins `tsdown ^0.23.1`, which refuses to start. The later web app rewrite removes this combination. |
+| E2E web server start | 2 | The two 2026-10-11 trees run `tsdown --watch` with no entry point while their workspace override pins `tsdown ^0.23.1`, which refuses to start. `ac856bd` (2026-10-16) limits the project to desktop and CLI and replaces the web server under test, removing this combination. |
 | E2E mathcore command | 5 | These trees hardcode `.venv/bin/mathcore-mcp` in `playwright.config.ts`, while the backfill installs `mathcore` into the runner Python. `67d1bcb` resolves it from `PATH`. This is a backfill environment gap, not a source defect. |
 
 Two runs failed only on runner infrastructure and passed on retry: `bb506ff`
