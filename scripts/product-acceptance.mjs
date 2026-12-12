@@ -459,6 +459,7 @@ async function main() {
         '/caps',
         '/health',
         'hello there',
+        'help me plan my week',
         '/quit',
         '',
       ].join('\n'),
@@ -481,10 +482,24 @@ async function main() {
     assert(/health: (ok|warn)/.test(firstOut), `health did not report ok/warn:\n${tail(firstOut)}`);
     assert(!/health: fail/.test(firstOut), `health reported fail:\n${tail(firstOut)}`);
     pass(checks, 'repl-health', firstOut.match(/health: (ok|warn)/)[0], firstSessionStart);
+    assert(
+      firstOut.includes("Hello. I'm Zoveli."),
+      `deterministic greeting did not answer without a model:\n${tail(firstOut)}`
+    );
+    pass(
+      checks,
+      'offline-chat',
+      'greeting answered deterministically without a model',
+      firstSessionStart
+    );
     assert(firstOut.includes('No chat model found'), `first-run banner hid the missing-model fix:\n${tail(firstOut)}`);
     assert(
       firstOut.includes('but no chat model is configured'),
       `tools-only chat fallback is missing its guidance:\n${tail(firstOut)}`
+    );
+    assert(
+      (firstOut.match(/but no chat model is configured/g) ?? []).length === 1,
+      `free-form-only guidance was emitted for deterministic input:\n${tail(firstOut)}`
     );
     pass(checks, 'offline-guidance', 'tools-only fallback explains the model fix', firstSessionStart);
 
