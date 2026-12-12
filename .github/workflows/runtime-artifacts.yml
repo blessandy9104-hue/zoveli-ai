@@ -330,11 +330,11 @@ jobs:
     name: Attach runtime artifacts
     # The experimental windows-arm64 leg is allowed to fail. always() lets this
     # job run when that leg fails, and the artifact check below refuses to
-    # publish if any non-experimental platform is missing.
+    # publish if any requested non-experimental platform is missing.
     if: |
       always() && !cancelled() &&
       (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
-    needs: build
+    needs: [setup, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -352,12 +352,24 @@ jobs:
           merge-multiple: true
 
       - name: Verify required release artifacts
-        if: github.event_name == 'release'
         shell: bash
+        env:
+          MATRIX: ${{ needs.setup.outputs.matrix }}
         run: |
           set -euo pipefail
+          # Require only the platforms this run was asked to build. A manual
+          # single-platform repair must not fail because the other platforms
+          # live on the existing release; a full release still requires all
+          # non-experimental platforms. Windows ARM64 stays experimental.
+          required="$(node -e '
+            const matrix = JSON.parse(process.env.MATRIX);
+            console.log(matrix.include
+              .map((entry) => entry.platform)
+              .filter((platform) => platform !== "windows-arm64")
+              .join(" "));
+          ')"
           missing=0
-          for platform in linux-x64 linux-arm64 windows-x64 macos-arm64 macos-x64; do
+          for platform in $required; do
             if [ -z "$(find release-assets -name "zoveli-*-${platform}.tar.gz" -print -quit)" ]; then
               echo "::error::missing runtime archive for ${platform}"
               missing=1
@@ -366,17 +378,21 @@ jobs:
               echo "::error::missing checksum for ${platform}"
               missing=1
             fi
+            case "$platform" in
+              macos-*)
+                if [ -z "$(find installer-assets -name "zoveli-*-${platform}-setup.dmg" -print -quit)" ]; then
+                  echo "::error::missing macOS installer for ${platform}"
+                  missing=1
+                fi
+                ;;
+              windows-x64)
+                if [ -z "$(find installer-assets -name 'zoveli-*-windows-x64-setup.exe' -print -quit)" ]; then
+                  echo "::error::missing Windows x64 installer"
+                  missing=1
+                fi
+                ;;
+            esac
           done
-          for platform in macos-arm64 macos-x64; do
-            if [ -z "$(find installer-assets -name "zoveli-*-${platform}-setup.dmg" -print -quit)" ]; then
-              echo "::error::missing macOS installer for ${platform}"
-              missing=1
-            fi
-          done
-          if [ -z "$(find installer-assets -name 'zoveli-*-windows-x64-setup.exe' -print -quit)" ]; then
-            echo "::error::missing Windows x64 installer"
-            missing=1
-          fi
           if [ "$missing" -ne 0 ]; then
             echo "Refusing to publish a partial release."
             exit 1
