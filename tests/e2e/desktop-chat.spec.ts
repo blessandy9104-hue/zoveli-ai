@@ -213,13 +213,20 @@ test('names a pinned model that is missing and sends no chat request', async ({ 
       `ollama pull ${MISSING_MODEL}`
     );
 
-    await page.getByLabel('Message').fill('hello there');
+    await page.getByLabel('Message').fill('help me plan my week');
     await page.getByTestId('send-button').click();
     const reply = page.getByTestId('assistant-message').last();
     await expect(reply).toContainText(
       `The requested Ollama model "${MISSING_MODEL}" is not installed.`
     );
     await expect(reply).toContainText(`ollama pull ${MISSING_MODEL}`);
+
+    // Deterministic conversation still works when no chat model is configured.
+    await page.getByLabel('Message').fill('hello');
+    await page.getByTestId('send-button').click();
+    await expect(page.getByTestId('assistant-message').last()).toContainText(
+      "Hello. I'm Zoveli."
+    );
     expect(pinnedMock.chatRequests).toHaveLength(0);
   } finally {
     pinnedApp?.close();

@@ -1,6 +1,7 @@
 import * as readline from 'node:readline';
 import type { ZoveliHost } from './host.js';
 import { configuredOllamaModel, resolveChatConfig, chat, type ChatMessage } from './chat.js';
+import { offlineReply } from './offline-reply.js';
 import { mathcore } from '@zoveli/core/mathcore-mcp';
 import { mathcoreCommandAvailable } from '@zoveli/math-intelligence';
 import { promptSectionsText } from '@zoveli/core';
@@ -358,13 +359,18 @@ export async function runRepl(host: ZoveliHost, agent: { systemSections: string[
           console.log(kind === 'tool' ? `  [tool ${out}]` : out);
         });
       } else {
-        console.log(
-          'That looks like a chat request, but no chat model is configured.\n' +
-            'Set any API key (OPENAI_API_KEY, DEEPSEEK_API_KEY, OPENROUTER_API_KEY, ' +
-            'GROQ_API_KEY, TOGETHER_API_KEY or ZOVELI_API_KEY with ZOVELI_API_BASE), ' +
-            'or run local Ollama for free: ollama pull qwen3:4b\n' +
-            'Meanwhile try: /math 2+2 · /sys · /tools · /help'
-        );
+        const local = offlineReply(text);
+        if (local) {
+          console.log(local.reply);
+        } else {
+          console.log(
+            'That looks like a chat request, but no chat model is configured.\n' +
+              'Set any API key (OPENAI_API_KEY, DEEPSEEK_API_KEY, OPENROUTER_API_KEY, ' +
+              'GROQ_API_KEY, TOGETHER_API_KEY or ZOVELI_API_KEY with ZOVELI_API_BASE), ' +
+              'or run local Ollama for free: ollama pull qwen3:4b\n' +
+              'Meanwhile try: /math 2+2 · /sys · /tools · /help'
+          );
+        }
       }
     } catch (e) {
       console.log(`error: ${e instanceof Error ? e.message : String(e)}`);

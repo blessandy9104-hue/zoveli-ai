@@ -13,6 +13,10 @@ it in a window. No remote servers, no accounts. Set `ZOVELI_DESKTOP_PORT`
 to change the port (default 3080). See the [first-run guide](onboarding.md)
 for setup checks and the readiness panel (`GET /api/onboarding`).
 
+Without a chat model, verified math and local tools still work. Greetings,
+identity questions, wellbeing checks, and thanks are answered deterministically;
+free-form chat shows the setup steps rather than a fabricated reply.
+
 ## Optional login
 
 The desktop is account-free by default. Set `ZOVELI_AUTH_REQUIRED=1` to

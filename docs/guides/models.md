@@ -20,6 +20,15 @@ results). It never receives your audit log or the math engine. Local memory is
 only included when the chat model is local; set `ZOVELI_MEMORY_TO_CLOUD=1` if you
 explicitly want the memory brief sent to a cloud provider.
 
+## No model
+
+Zoveli still starts with no chat model. Verified math, memory, sysinfo, and the
+rest of the local tools work. A small deterministic layer also answers
+greetings, name and identity questions, wellbeing checks, and thanks, so
+`hello` never returns a setup error. Free-form chat returns one honest setup
+line with the exact model command; Zoveli does not improvise a model-style
+answer.
+
 ## Local models
 
 ### Ollama (default)

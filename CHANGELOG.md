@@ -9,6 +9,13 @@ the new section **before** running `pnpm release:check --release`.
 
 ## [Unreleased]
 
+### Added
+
+- Answer greetings, identity questions, wellbeing checks, and thanks
+  deterministically when no chat model is configured, in both the CLI and the
+  desktop chat. Free-form input keeps the honest setup guidance; the model is
+  never simulated.
+
 ## [0.1.8] - 2026-12-11
 
 ### Added

@@ -85,7 +85,9 @@ to algebra/calculus/statistics/logic/units/discrete specialists.
 - **Persona:** `/persona [friend|tutor|engineer|coach]` → show or switch the assistant's style (remembered locally; `ZOVELI_PERSONA` pins one)
 - **Tool list:** `/tools` → all 69 default tools (desktop adds 2 auth tools)
 - **Chat:** any other text, once a chat model is available (see below —
-  any API key or free local Ollama)
+  any API key or free local Ollama). Without a model, greetings, identity
+  questions, wellbeing checks, and thanks still resolve locally; everything
+  else prints the exact setup steps instead of inventing an answer.
 
 ## Chat models (your preference, zero cost possible)
 

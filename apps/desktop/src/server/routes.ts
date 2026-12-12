@@ -2,6 +2,7 @@ import * as http from 'node:http';
 import {
   chat,
   isLocalProvider,
+  offlineReply,
   type ChatConfig,
   type ChatMessage,
   type ZoveliHost,
@@ -413,12 +414,22 @@ export function createRequestHandler(options: DesktopRequestOptions): http.Reque
           return;
         }
         if (!chatCfg) {
-          json(res, 200, {
-            ok: true,
-            verified: false,
-            setup: true,
-            reply: chatSetupReply(requestedModel),
-          });
+          const local = offlineReply(message);
+          if (local) {
+            json(res, 200, {
+              ok: true,
+              verified: false,
+              deterministic: true,
+              reply: local.reply,
+            });
+          } else {
+            json(res, 200, {
+              ok: true,
+              verified: false,
+              setup: true,
+              reply: chatSetupReply(requestedModel),
+            });
+          }
           return;
         }
         const historyKey = conversationKey(req);

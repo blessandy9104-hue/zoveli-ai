@@ -120,6 +120,8 @@ export {
   memoryBriefAllowed,
 } from './chat.js';
 export type { ChatConfig, ChatMessage, LocalModelStatus } from './chat.js';
+export { offlineReply } from './offline-reply.js';
+export type { OfflineReply, OfflineReplyKind } from './offline-reply.js';
 export { CircuitBreaker, fromOpenAIResponse, openaiHealthPing, openaiTools, postOpenAITurn, resetOpenAIStateForTests } from './openai.js';
 export { ProviderError, isRetryableProviderError, mapOpenAIError, parseRetryAfter, transportError } from './provider-errors.js';
 export type { ProviderErrorCode } from './provider-errors.js';
