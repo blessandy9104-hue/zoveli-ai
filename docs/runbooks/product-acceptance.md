@@ -17,8 +17,9 @@ It exercises the packaged archive and the real installers, not the source tree.
   is opt-in via `-AddToPath`.
 - `/math 2+2` returns `VERIFIED` with `4` using the bundled mathcore.
 - `/remember <fact>` and `/recall <query>` work with no chat model.
-- The first-run banner prints the exact chat fix, and a plain message explains
-  the tools-only fallback without failing.
+- The first-run banner prints the exact chat fix. A greeting is answered
+  deterministically without a model, and a free-form message explains the
+  tools-only fallback without failing.
 - A loopback mock Ollama is detected with a non-default installed model, and the
   first chat reply is served locally.
 - A pinned model that is not installed is named in the banner with its exact
@@ -79,19 +80,23 @@ not touch your real `~/.zoveli` data.
 
 ```text
 product acceptance: PASS (install 812ms, first task 6120ms, total 14820ms)
-runtime 0.1.3 windows-x64; 60 tools; 16/16 capabilities; 21 checks
-report: acceptance-windows-latest.json
+runtime 0.1.8 windows-x64; 69 tools; 16/16 capabilities; 22 checks
+report: acceptance-windows-x64.json
 ```
 
-On failure the command exits non-zero, prints the failing check with captured
-output, and keeps the sandbox path so the isolated home, vault and backup can
-be inspected.
+On failure the command exits non-zero, prints a redacted `FAIL` line plus the
+kept sandbox path, and writes the failing check with captured output to the
+JSON report when `--report` is set. Console logs intentionally omit
+environment-derived details, so read the report and the kept sandbox for the
+actual cause.
 
 ## CI
 
 `Runtime Artifacts` builds the archive for Linux, Windows and macOS, then runs
 this script against that archive on each runner. The JSON report is uploaded
-with the runtime artifacts. A release is not publishable when this job fails.
+with the runtime artifacts on success, and as a separate
+`zoveli-acceptance-<platform>` artifact even when acceptance fails. A release
+is not publishable when this job fails.
 
 ## Limits
 

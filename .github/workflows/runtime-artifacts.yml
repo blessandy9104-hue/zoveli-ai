@@ -308,6 +308,18 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # Acceptance failures are redacted from the job log, so keep the JSON
+      # report even when the acceptance step fails. The regular upload above
+      # only runs after a successful step.
+      - name: Upload acceptance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zoveli-acceptance-${{ matrix.platform }}
+          path: acceptance-*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload macOS installer
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4
